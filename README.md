@@ -5,6 +5,110 @@ The GitHub repository is [`haiven-sdk-js`](https://github.com/haiven-dev/haiven-
 Sources under `src/` and `test/` are JavaScript. Each module has a sibling
 `.d.ts` declaration file. Node runs the `.js` files directly.
 
+## Install
+
+Use Node.js 22.18 or later. From your project directory, install the published
+SDK `0.1.0-preview.1` source archive with npm.
+
+```sh
+npm install https://codeload.github.com/haiven-dev/haiven-sdk-js/tar.gz/4d4b7f68dffda8f064b12a1cad73eb0267d32b45
+```
+
+For a local source checkout, install the same revision from disk.
+
+```sh
+git clone https://github.com/haiven-dev/haiven-sdk-js.git
+git -C haiven-sdk-js checkout --detach 4d4b7f68dffda8f064b12a1cad73eb0267d32b45
+npm install ./haiven-sdk-js
+```
+
+Import the SDK from `@haiven/sdk-ts` and commit your npm lockfile.
+
+Each GitHub release of `haiven-sdk-js` carries the npm package as
+`haiven-sdk-js-<version>.tgz`, with its digest in `SHA256SUMS`. It holds what
+`npm pack` would: `package.json`, `README.md`, `LICENSE` and the published
+`src/` tree. Install a release by its asset URL.
+
+```sh
+npm install https://github.com/haiven-dev/haiven-sdk-js/releases/download/v<version>/haiven-sdk-js-<version>.tgz
+```
+
+## Quickstart
+
+Install the package as shown under [Install](#install). This is a browser
+page. The URLs are production's. Ask the Haiven app owner for your public
+integration id and a channel id, and register the redirect URL on the
+integration exactly.
+
+```js
+import { HaivenChat, HaivenClient, browserHandoffHost } from "@haiven/sdk-ts";
+import { ERROR_CODE, WS_ERROR_CODE } from "@haiven/sdk-ts/vocabulary";
+
+let accessToken = null; // memory only; give the store a load() to keep it across reloads
+const tokens = {
+	read: () => accessToken,
+	write: (token) => {
+		accessToken = token;
+	},
+};
+const chat = new HaivenChat({
+	onOutgoingChanged: (message) => console.log("chat send:", message.state),
+});
+const client = new HaivenClient({
+	baseUrl: "https://haiven.gg/v0",
+	socketUrl: "wss://haiven.gg/v0/ws",
+	fetch: (url, init) => fetch(url, init),
+	connect: (url) => new WebSocket(url),
+	tokens,
+	vocabulary: [...Object.values(ERROR_CODE), ...Object.values(WS_ERROR_CODE)],
+	requestId: () => crypto.randomUUID(),
+	onEvent: (event) => chat.handle(event),
+});
+
+// Sign in: a same-tab redirect to Haiven's sign-in page, back to redirectUrl.
+const redirectUrl = "https://your-game.example/haiven/callback";
+const handoff = client.createHandoff({
+	entryUrl: "https://haiven.gg/connect/game",
+	integrationId: "your-public-integration-id",
+	redirectUrl,
+	host: browserHandoffHost(),
+});
+
+async function signIn() {
+	if (location.href.startsWith(redirectUrl)) {
+		const token = await handoff.complete(location.href);
+		history.replaceState(null, "", "/"); // drop the one-use code, so a reload signs in again
+		return token;
+	}
+	const saved = await handoff.resume(); // null when nothing valid is saved
+	if (saved) return saved;
+	await handoff.beginLogin(); // leaves the page; it loads again at redirectUrl
+	return null;
+}
+
+if (await signIn()) {
+	// One REST call.
+	const tags = await client.rest.endpoints.getAppsTags();
+	console.log(`${tags?.length ?? 0} public tags`);
+
+	// One realtime message: queued until the session has authenticated.
+	chat.attach(client.connect());
+	chat.send("your-channel-id", "gg");
+}
+```
+
+- `browserHandoffHost` keeps the one-use verifier in `sessionStorage` and
+  navigates the same tab, so the page must load again at `redirectUrl` to
+  finish sign-in. The callback code works once, so the snippet replaces the
+  callback URL after `complete`; point that at your game's page.
+- The token store above keeps the token in memory only. Add a persistent
+  `write` and a `load()` to keep players signed in across reloads.
+- In TypeScript, the DOM `WebSocket` type does not match `SocketLike`. Cast it:
+  `new WebSocket(url) as unknown as SocketLike`.
+- There is no refresh token. After a WebSocket `auth.expired`, call
+  `handoff.restartLogin("ws-expired")`. An authenticated REST `401` does that
+  automatically.
+
 ## The package
 
 `package.json` points `exports` at `src/` and publishes that tree, except
@@ -202,6 +306,7 @@ them is just what it took to get there.
 | REST | ○ | ○ | ○ | ○ |
 | Game login handoff | ~ | ~ | ~ | ~ |
 | P2P sessions | ○ | ○ | ○ | ○ |
+| Credential lifecycle | ✅ | ↑ | ✅ | ↑ |
 | API surface | ✅ | ✅ | ✅ | ✅ |
 | Product | ~ | ~ | ~ | ~ |
 | Developer experience | ~ | ~ | ~ | ~ |
