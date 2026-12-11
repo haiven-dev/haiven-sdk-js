@@ -5,7 +5,7 @@
 //
 // The set is open: an unrecognised value is one this binding predates, not an
 // invalid one. Never reject on it.
-export type ErrorCode = "unauthorized" | "forbidden" | "bad_request" | "internal_error" | "invalid_json" | "failed_to_decode_json" | "request_body_too_large" | "resource_not_found" | "resource_already_exists" | "media_rejected" | "invalid_form_request" | "message_not_found" | "rate_limited" | "user_exists" | "user_unverified" | "user_creation_failed" | "username_required" | "username_or_email_required" | "username_invalid" | "display_name_invalid" | "date_of_birth_invalid" | "date_of_birth_required" | "email_required" | "email_invalid" | "email_exists" | "early_access_code_required" | "early_access_code_invalid" | "password_invalid" | "passwords_match" | "password_required" | "new_password_required" | "previous_password_required" | "challenge_unsupported" | "challenge_session_required" | "challenge_field_required" | "logout_failed" | "dev_eula_required" | "legal_version_stale" | "legal_version_exists" | "email_not_verified" | "token_required" | "token_expired_or_not_found" | "validation_secret_mismatch" | "invalid_channel_id" | "invalid_community_id" | "invalid_before_community_id" | "invalid_message_id" | "invalid_parent_message_id" | "invalid_before_message_id" | "invalid_member_id" | "invalid_group_id" | "invalid_group_name" | "invalid_user_id" | "invalid_limit" | "invalid_community_name" | "invalid_channel_name" | "not_community_owner" | "not_community_member" | "not_channel_member" | "not_message_author" | "content_required" | "content_too_long" | "client_message_id_invalid" | "client_message_id_conflict" | "cannot_remove_owner" | "dm_self_forbidden" | "not_friends" | "friend_self_forbidden" | "request_not_found" | "user_not_found" | "report_reason_invalid" | "report_self_forbidden" | "report_limit_reached" | "block_self_forbidden" | "message_not_accessible" | "invalid_scope" | "invalid_resource_id" | "invalid_role_id" | "invalid_role_name" | "no_permissions_provided" | "unknown_permission" | "permission_not_in_scope" | "user_not_member" | "role_not_in_scope" | "role_not_owned" | "system_role_forbidden" | "role_not_found" | "unknown_availability" | "invalid_status_emoji" | "status_text_too_long" | "bio_too_long" | "headline_too_long" | "invalid_visibility" | "image_fields_required" | "invalid_image_type" | "unsupported_content_type" | "invite_not_found" | "invalid_invite_code" | "unable_to_delete_invite" | "community_id_required" | "invalid_studio_id" | "unable_to_parse_quantity" | "quantity_required" | "unable_to_create_codes" | "member_id_required" | "invalid_link" | "studio_id_required" | "app_id_required" | "build_id_required" | "user_id_required" | "hook_name_required" | "invalid_hook_name" | "invalid_app_id" | "invalid_file_name" | "invalid_status_type" | "studio_slug_required" | "player_name_required" | "steam_id_required" | "invite_code_required" | "confirmation_code_required" | "studio_name_exists" | "invalid_handoff_request" | "unsupported_pkce" | "invalid_handoff_code" | "handoff_session_expired" | "handoff_unavailable" | "avatar_frame_invalid" | "avatar_frame_not_owned" | "auth_unavailable" | "federation_unavailable" | "federation_provider_invalid" | "federation_state_invalid" | "federation_exchange_failed" | "continuation_invalid" | "stale_purchase_revision" | "purchase_in_progress" | "accept_before_expired" | "purchase_unavailable" | "reward_not_eligible" | "reward_already_claimed" | "reward_claim_conflict" | "refund_in_progress" | "app_in_review" | "email_registered_with_sso" | "email_registered_with_password" | "identity_already_linked" | "provider_already_linked" | "password_already_set" | "last_sign_in_method" | "jurisdiction_required" | "jurisdiction_invalid" | "age_assurance_unavailable" | "age_verification_required" | "parental_consent_required" | "jurisdiction_prohibited" | "own_age_verification_required" | "child_lite_access_available" | "age_gate_no_pending_challenge" | "age_gate_no_active_session" | "age_gate_vendor_rejected" | "age_gate_jurisdiction_unknown" | "age_gate_already_classified" | "age_gate_details_on_file" | "parental_consent_denied" | "age_gate_retry_not_yet" | "age_gate_nothing_to_retry" | "already_on_waitlist" | "invite_already_redeemed" | "email_send_failed" | "steam_app_not_found" | "invalid_app_name" | "client_closed_request" | "session_not_found" | "session_full" | "session_locked" | "kicked_from_session" | "already_in_session" | "connection_not_bound" | "session_update_refused" | "game_access_required" | "relay_unavailable" | (string & {});
+export type ErrorCode = "unauthorized" | "forbidden" | "bad_request" | "internal_error" | "invalid_json" | "failed_to_decode_json" | "request_body_too_large" | "resource_not_found" | "resource_already_exists" | "media_rejected" | "media_too_large" | "invalid_form_request" | "message_not_found" | "rate_limited" | "user_exists" | "user_unverified" | "user_creation_failed" | "username_required" | "username_or_email_required" | "username_invalid" | "display_name_invalid" | "date_of_birth_invalid" | "date_of_birth_required" | "email_required" | "email_invalid" | "email_exists" | "early_access_code_required" | "early_access_code_invalid" | "password_invalid" | "passwords_match" | "password_required" | "new_password_required" | "previous_password_required" | "challenge_unsupported" | "challenge_session_required" | "challenge_field_required" | "logout_failed" | "dev_eula_required" | "legal_version_stale" | "legal_version_exists" | "email_not_verified" | "token_required" | "token_expired_or_not_found" | "validation_secret_mismatch" | "invalid_channel_id" | "invalid_community_id" | "invalid_before_community_id" | "invalid_message_id" | "invalid_parent_message_id" | "invalid_before_message_id" | "invalid_member_id" | "invalid_group_id" | "invalid_group_name" | "invalid_user_id" | "invalid_limit" | "invalid_community_name" | "invalid_channel_name" | "not_community_owner" | "not_community_member" | "not_channel_member" | "not_message_author" | "content_required" | "content_too_long" | "client_message_id_invalid" | "client_message_id_conflict" | "cannot_remove_owner" | "dm_self_forbidden" | "not_friends" | "friend_self_forbidden" | "request_not_found" | "user_not_found" | "report_reason_invalid" | "report_self_forbidden" | "report_limit_reached" | "block_self_forbidden" | "message_not_accessible" | "invalid_scope" | "invalid_resource_id" | "invalid_role_id" | "invalid_role_name" | "no_permissions_provided" | "unknown_permission" | "permission_not_in_scope" | "user_not_member" | "role_not_in_scope" | "role_not_owned" | "system_role_forbidden" | "role_not_found" | "unknown_availability" | "invalid_status_emoji" | "status_text_too_long" | "invalid_emoji" | "emoji_not_owned" | "reaction_limit_reached" | "bio_too_long" | "headline_too_long" | "invalid_visibility" | "image_fields_required" | "invalid_image_type" | "unsupported_content_type" | "invite_not_found" | "invalid_invite_code" | "unable_to_delete_invite" | "community_id_required" | "invalid_studio_id" | "unable_to_parse_quantity" | "quantity_required" | "unable_to_create_codes" | "member_id_required" | "invalid_link" | "studio_id_required" | "app_id_required" | "build_id_required" | "user_id_required" | "hook_name_required" | "invalid_hook_name" | "invalid_app_id" | "invalid_file_name" | "invalid_status_type" | "studio_slug_required" | "player_name_required" | "steam_id_required" | "invite_code_required" | "confirmation_code_required" | "studio_name_exists" | "invalid_handoff_request" | "unsupported_pkce" | "invalid_handoff_code" | "handoff_session_expired" | "handoff_unavailable" | "avatar_frame_invalid" | "avatar_frame_not_owned" | "auth_unavailable" | "federation_unavailable" | "federation_provider_invalid" | "federation_state_invalid" | "federation_exchange_failed" | "continuation_invalid" | "stale_purchase_revision" | "purchase_in_progress" | "accept_before_expired" | "purchase_unavailable" | "reward_not_eligible" | "reward_already_claimed" | "reward_claim_conflict" | "app_in_review" | "email_registered_with_sso" | "email_registered_with_password" | "identity_already_linked" | "provider_already_linked" | "password_already_set" | "last_sign_in_method" | "jurisdiction_required" | "jurisdiction_invalid" | "jurisdiction_mismatch" | "age_assurance_unavailable" | "age_verification_required" | "parental_consent_required" | "jurisdiction_prohibited" | "own_age_verification_required" | "child_lite_access_available" | "age_gate_no_pending_challenge" | "age_gate_no_active_session" | "age_gate_vendor_rejected" | "age_gate_jurisdiction_unknown" | "age_gate_already_classified" | "age_gate_details_on_file" | "parental_consent_denied" | "age_gate_retry_not_yet" | "age_gate_nothing_to_retry" | "already_on_waitlist" | "invite_already_redeemed" | "email_send_failed" | "steam_app_not_found" | "invalid_app_name" | "release_day_required" | "client_closed_request" | "session_not_found" | "session_full" | "session_locked" | "kicked_from_session" | "already_in_session" | "connection_not_bound" | "session_update_refused" | "game_access_required" | "relay_unavailable" | "invalid_join_policy" | "community_invite_only" | "official_community_must_stay_public" | "community_open" | "already_community_member" | "join_request_pending" | "app_not_published" | "app_not_approved" | "official_name_reserved" | "invalid_channel_audience" | "studio_owner_changed" | "owner_not_eligible" | "invalid_reason" | "last_super_admin" | "admin_studio_invites_disabled" | "upload_missing" | "upload_content_type_mismatch" | "insufficient_game_items" | "idempotency_conflict" | "item_not_consumable" | (string & {});
 export declare const ERROR_CODE: {
     readonly Unauthorized: "unauthorized";
     readonly Forbidden: "forbidden";
@@ -17,6 +17,7 @@ export declare const ERROR_CODE: {
     readonly ResourceNotFound: "resource_not_found";
     readonly ResourceAlreadyExists: "resource_already_exists";
     readonly MediaRejected: "media_rejected";
+    readonly MediaTooLarge: "media_too_large";
     readonly InvalidFormRequest: "invalid_form_request";
     readonly MessageNotFound: "message_not_found";
     readonly RateLimited: "rate_limited";
@@ -99,6 +100,9 @@ export declare const ERROR_CODE: {
     readonly UnknownAvailability: "unknown_availability";
     readonly InvalidStatusEmoji: "invalid_status_emoji";
     readonly StatusTextTooLong: "status_text_too_long";
+    readonly InvalidEmoji: "invalid_emoji";
+    readonly EmojiNotOwned: "emoji_not_owned";
+    readonly ReactionLimitReached: "reaction_limit_reached";
     readonly BioTooLong: "bio_too_long";
     readonly HeadlineTooLong: "headline_too_long";
     readonly InvalidVisibility: "invalid_visibility";
@@ -150,7 +154,6 @@ export declare const ERROR_CODE: {
     readonly RewardNotEligible: "reward_not_eligible";
     readonly RewardAlreadyClaimed: "reward_already_claimed";
     readonly RewardClaimConflict: "reward_claim_conflict";
-    readonly RefundInProgress: "refund_in_progress";
     readonly AppInReview: "app_in_review";
     readonly EmailRegisteredWithSso: "email_registered_with_sso";
     readonly EmailRegisteredWithPassword: "email_registered_with_password";
@@ -160,6 +163,7 @@ export declare const ERROR_CODE: {
     readonly LastSignInMethod: "last_sign_in_method";
     readonly JurisdictionRequired: "jurisdiction_required";
     readonly JurisdictionInvalid: "jurisdiction_invalid";
+    readonly JurisdictionMismatch: "jurisdiction_mismatch";
     readonly AgeAssuranceUnavailable: "age_assurance_unavailable";
     readonly AgeVerificationRequired: "age_verification_required";
     readonly ParentalConsentRequired: "parental_consent_required";
@@ -180,6 +184,7 @@ export declare const ERROR_CODE: {
     readonly EmailSendFailed: "email_send_failed";
     readonly SteamAppNotFound: "steam_app_not_found";
     readonly InvalidAppName: "invalid_app_name";
+    readonly ReleaseDayRequired: "release_day_required";
     readonly ClientClosedRequest: "client_closed_request";
     readonly SessionNotFound: "session_not_found";
     readonly SessionFull: "session_full";
@@ -190,6 +195,26 @@ export declare const ERROR_CODE: {
     readonly SessionUpdateRefused: "session_update_refused";
     readonly GameAccessRequired: "game_access_required";
     readonly RelayUnavailable: "relay_unavailable";
+    readonly InvalidJoinPolicy: "invalid_join_policy";
+    readonly CommunityInviteOnly: "community_invite_only";
+    readonly OfficialCommunityMustStayPublic: "official_community_must_stay_public";
+    readonly CommunityOpen: "community_open";
+    readonly AlreadyCommunityMember: "already_community_member";
+    readonly JoinRequestPending: "join_request_pending";
+    readonly AppNotPublished: "app_not_published";
+    readonly AppNotApproved: "app_not_approved";
+    readonly OfficialNameReserved: "official_name_reserved";
+    readonly InvalidChannelAudience: "invalid_channel_audience";
+    readonly StudioOwnerChanged: "studio_owner_changed";
+    readonly OwnerNotEligible: "owner_not_eligible";
+    readonly InvalidReason: "invalid_reason";
+    readonly LastSuperAdmin: "last_super_admin";
+    readonly AdminStudioInvitesDisabled: "admin_studio_invites_disabled";
+    readonly UploadMissing: "upload_missing";
+    readonly UploadContentTypeMismatch: "upload_content_type_mismatch";
+    readonly InsufficientGameItems: "insufficient_game_items";
+    readonly IdempotencyConflict: "idempotency_conflict";
+    readonly ItemNotConsumable: "item_not_consumable";
 };
 /** Whether this binding was compiled knowing the value. Never a parse gate. */
 export declare function isRecognisedErrorCode(value: string): boolean;

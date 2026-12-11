@@ -31,14 +31,19 @@ import { RestClient } from "./rest/client.js";
 import { HandoffCoordinator } from "./handoff/core.js";
 import { Session } from "./ws/session.js";
 import { OpenCodec } from "./wire/code.js";
-export { RestClient, RestError } from "./rest/client.js";
+import { HaivenConfigError, resolveConfig } from "./guidance.js";
+import { HandoffError } from "./handoff/credential.js";
+export { HaivenTransportError, RestClient, RestError } from "./rest/client.js";
 export * from "./handoff/index.js";
 export { FOUNDER_STATUS, findPlayerStatus, founderStatus, getGameAccess } from "./player-access.js";
 export * from "./rest/generated.js";
 export { HaivenChat, outgoingStateFor } from "./chat.js";
+export { SessionChatChannelFilter } from "./session-chat.js";
 export { RewardClaims, RewardClaimSessionChangedError, browserRewardClaimStore, classifyRewardError, confirmReward, formatUuidV7, grantReward, memoryRewardClaimStore, newUuidV7, rewardConfirmation, } from "./rewards.js";
-export { Session, classifyClose, closeMayReconnect, closeRequiresSignIn } from "./ws/session.js";
+export { Session, WsRequestClosedError, WsRequestError, classifyClose, closeMayReconnect, closeRequiresSignIn, } from "./ws/session.js";
+export { credentialActionForAuthenticationFailure, credentialActionForHttpStatus, credentialActionForSocketClose, } from "./ws/credential-lifecycle.js";
 export * from "./ws/generated.js";
+export { HaivenConfigError, describeError, guidanceFor, parseHaivenConfig, resolveConfig } from "./guidance.js";
 export { OpenCodec } from "./wire/code.js";
 export { DecodeError, INTEGER_PRECISION_EXCEEDED } from "./wire/json.js";
 export { TelemetryReporter, } from "./telemetry.js";
@@ -53,20 +58,54 @@ export { TelemetryReporter, } from "./telemetry.js";
  */
 export class HaivenClient {
     rest;
+    /**
+     * The validated configuration and the URLs derived from it, or null when
+     * the client was built from explicit `baseUrl` and `socketUrl` alone.
+     */
+    config;
     options;
     codec;
+    baseUrl;
+    socketUrl;
     sessionValue = null;
     constructor(options) {
         this.options = options;
+        // Validated before anything else, so a bad configuration fails here
+        // with its SDK code rather than at the first request. Only both explicit
+        // URLs, with no environment or integration, skip the preset.
+        const explicit = options.baseUrl !== undefined && options.socketUrl !== undefined;
+        const configured = options.environment !== undefined || options.integrationId !== undefined || !explicit;
+        if (configured && options.environment === undefined && options.integrationId === undefined) {
+            if (options.baseUrl !== undefined || options.socketUrl !== undefined) {
+                // Half an explicit pair: there is no preset to derive the other URL
+                // from, so this is a configuration with no integration, not one
+                // that opens its socket on an empty URL later.
+                throw new HaivenConfigError("config_missing_integration_id", "Pass both baseUrl and socketUrl, or set integrationId (and environment) to derive them.");
+            }
+        }
+        this.config = configured
+            ? resolveConfig({
+                environment: options.environment,
+                integrationId: options.integrationId ?? "",
+                redirectUri: options.redirectUri,
+                appId: options.appId,
+                apiBaseUrl: options.apiBaseUrl ?? options.baseUrl,
+            })
+            : null;
+        // Without a configuration both explicit URLs are present (checked above).
+        this.baseUrl = this.config?.rest ?? options.baseUrl;
+        this.socketUrl = options.socketUrl ?? this.config.realtime;
         // One codec for both transports. Two would be two answers to "do we
         // recognise this code", and the interesting failure is when they differ.
         this.codec = new OpenCodec(options.vocabulary);
         this.rest = new RestClient({
-            baseUrl: options.baseUrl,
+            baseUrl: this.baseUrl,
             fetch: options.fetch,
             tokens: options.tokens,
             refresh: options.refresh,
             codes: this.codec,
+            environment: this.config?.environment,
+            environmentId: options.integrationId,
         });
     }
     /** The live session, or null before {@link connect} or after {@link close}. */
@@ -85,7 +124,7 @@ export class HaivenClient {
         if (this.sessionValue)
             return this.sessionValue;
         this.sessionValue = new Session({
-            socket: this.options.connect(this.options.socketUrl),
+            socket: this.options.connect(this.socketUrl),
             // Read through, never captured. This is the line that keeps a REST
             // refresh visible to the socket.
             token: () => this.options.tokens.read() ?? "",
@@ -93,6 +132,7 @@ export class HaivenClient {
             requestId: this.options.requestId,
             onEvent: this.options.onEvent,
             retainEvents: this.options.retainEvents,
+            environment: this.config?.environment,
         });
         return this.sessionValue;
     }
@@ -102,7 +142,26 @@ export class HaivenClient {
      * credential without a second synchronization path.
      */
     createHandoff(options) {
-        return new HandoffCoordinator(this.rest, this.options.tokens, options);
+        const entryUrl = options.entryUrl ?? this.config?.signIn;
+        const integrationId = options.integrationId ?? this.config?.integrationId;
+        const redirectUrl = options.redirectUrl ?? this.config?.redirectUri;
+        if (entryUrl === undefined) {
+            throw new HaivenConfigError("config_invalid_base_url", "createHandoff needs an entryUrl or a configured environment.");
+        }
+        if (integrationId === undefined) {
+            throw new HaivenConfigError("config_missing_integration_id", "createHandoff needs an integrationId.");
+        }
+        const environment = options.environment ?? this.config?.environment;
+        if (redirectUrl === undefined) {
+            throw new HandoffError("createHandoff needs a redirectUrl or a configured redirectUri.", { environment });
+        }
+        return new HandoffCoordinator(this.rest, this.options.tokens, {
+            ...options,
+            entryUrl,
+            integrationId,
+            redirectUrl,
+            ...(environment === undefined ? {} : { environment }),
+        });
     }
     /**
      * Closes the socket if one is open, and forgets it.

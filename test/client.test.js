@@ -10,10 +10,13 @@
 // socket a copy at construction, so a refresh updates one lifecycle and not the
 // other, and nothing fails at the moment they diverge.
 import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { HaivenClient } from "../src/client.js";
 import { FakeServerSocket } from "../src/ws/fake-server.js";
 const VOCABULARY = ["unauthorized", "bad_request", "rate_limit_reached"];
+const sdkPackage = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const sdk = { name: sdkPackage.name, version: sdkPackage.version };
 function respond(status, body) {
     // The server sets Content-Type only when it writes a body, which is what
     // makes a 204 headerless. Same branch as `response.JSON`.
@@ -84,7 +87,7 @@ describe("the assembled client", () => {
         const socket = sockets[0];
         socket.open();
         const handshakes = () => socket.sent.filter((frame) => frame.type === "auth");
-        assert.deepEqual(handshakes().map((frame) => frame.payload), ["access-1"]);
+        assert.deepEqual(handshakes().map((frame) => frame.payload), [{ token: "access-1", sdk }]);
         // A REST call refreshes, entirely on the other transport.
         await client.rest.request("/me");
         assert.equal(tokens.read(), "access-2", "the refresh wrote through");
@@ -92,7 +95,7 @@ describe("the assembled client", () => {
         // re-authenticate. Nothing connects the two cores except the store.
         socket.expireSession();
         session.send("chat.message.send", { content: "after" });
-        assert.deepEqual(handshakes().map((frame) => frame.payload), ["access-1", "access-2"], "the re-auth read the store rather than a captured copy");
+        assert.deepEqual(handshakes().map((frame) => frame.payload), [{ token: "access-1", sdk }, { token: "access-2", sdk }], "the re-auth read the store rather than a captured copy");
         assert.equal(sockets.length, 1, "re-auth happened on the same socket, not a reconnect");
     });
     it("shares one vocabulary, so the two transports cannot disagree about a code", async () => {

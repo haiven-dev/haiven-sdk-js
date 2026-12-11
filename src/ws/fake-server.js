@@ -367,9 +367,10 @@ export class FakeServerSocket {
             this.session.expired = true;
     }
     resolve(frame) {
-        if (typeof frame.payload !== "string")
+        const token = authToken(frame.payload);
+        if (token === undefined)
             return undefined;
-        return this.options.tokens.find((t) => t.value === frame.payload);
+        return this.options.tokens.find((t) => t.value === token);
     }
     deliver(frame) {
         if (this.closed)
@@ -385,6 +386,29 @@ export class FakeServerSocket {
  * information a client cannot reconstruct: which request died, and whether the
  * refresh itself is dead.
  */
+/**
+ * A bare token string is still accepted. The object form has to carry the
+ * published sdk name and version before the token is looked up, so a known
+ * token cannot authenticate while omitting that identity.
+ */
+function authToken(payload) {
+    if (typeof payload === "string")
+        return payload === "" ? undefined : payload;
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload))
+        return undefined;
+    const body = payload;
+    const sdk = body.sdk;
+    if (sdk === null || typeof sdk !== "object" || Array.isArray(sdk))
+        return undefined;
+    const identity = sdk;
+    if (typeof body.token !== "string" || body.token === "")
+        return undefined;
+    if (typeof identity.name !== "string" || identity.name === "")
+        return undefined;
+    if (typeof identity.version !== "string" || identity.version === "")
+        return undefined;
+    return body.token;
+}
 function isAuthControl(frame) {
     return (frame.type === AUTH_SUCCESS ||
         frame.type === AUTH_FAILURE ||

@@ -9,6 +9,7 @@
 // Everything here is hand-written on purpose. The point is to find what the
 // surface costs a client *before* a generator hides it — a generated client
 // would paper over exactly the decisions recorded below.
+import { guidanceFor } from "../guidance.js";
 import { OpenCodec } from "../wire/code.js";
 import { decodeJson } from "../wire/json.js";
 import { RestApi } from "./generated.js";
@@ -25,11 +26,43 @@ export * from "./generated.js";
 export class RestError extends Error {
     status;
     code;
-    constructor(status, code, message) {
+    /** The additive reason a refusal carried, such as `redirect_not_allowed`. */
+    reason;
+    /**
+     * What to do about it: the guidance for `code` (and `reason`), or for the
+     * bare HTTP status when the response carried no error envelope. An
+     * unrecognised code gets the `unknown-code` guidance and keeps its value.
+     */
+    guidance;
+    constructor(status, code, message, options = {}) {
         super(message || `HTTP ${status}`);
         this.name = "RestError";
         this.status = status;
         this.code = code;
+        this.reason = options.reason ?? null;
+        this.guidance =
+            code === null
+                ? guidanceFor("http-status", String(status), { environment: options.environment })
+                : guidanceFor("rest", code.value, { reason: this.reason ?? undefined, environment: options.environment });
+    }
+}
+/**
+ * A request that never reached Haiven: the injected `fetch` rejected, as it
+ * does for a DNS failure, a refused connection or no network. There is no
+ * status and no server code, so it carries the SDK code
+ * `transport_unreachable` and its guidance; the rejection is its `cause`.
+ *
+ * Not a {@link RestError}: Haiven did not answer, and a caller that reads a
+ * `RestError`'s status as the server's answer must not see one here.
+ */
+export class HaivenTransportError extends Error {
+    code;
+    guidance;
+    constructor(message, options = {}) {
+        super(message, { cause: options.cause });
+        this.name = "HaivenTransportError";
+        this.code = "transport_unreachable";
+        this.guidance = guidanceFor("sdk", this.code, { environment: options.environment });
     }
 }
 export class RestClient {
@@ -39,7 +72,7 @@ export class RestClient {
     endpoints;
     constructor(options) {
         this.options = options;
-        this.endpoints = new RestApi(this);
+        this.endpoints = new RestApi(this, options.environmentId);
     }
     /** Installs the game-credential 401 boundary; handoff never uses web refresh. */
     setHandoffUnauthorizedHandler(handler) {
@@ -71,11 +104,17 @@ export class RestClient {
             headers["Content-Type"] = contentType;
         if (token)
             headers.Authorization = `Bearer ${token}`;
-        const response = await this.options.fetch(this.url(path), {
-            method,
-            headers,
-            ...(body === undefined ? {} : { body: encodeRequestBody(body, contentType) }),
-        });
+        const encoded = body === undefined ? {} : { body: encodeRequestBody(body, contentType) };
+        let response;
+        try {
+            response = await this.options.fetch(this.url(path), { method, headers, ...encoded });
+        }
+        catch (error) {
+            throw new HaivenTransportError(`${method} ${path} did not reach Haiven.`, {
+                cause: error,
+                environment: this.options.environment,
+            });
+        }
         // One retry, never a loop. A refresh that keeps failing against a revoked
         // session would otherwise retry forever, and the second failure is the
         // one worth reporting.
@@ -94,7 +133,7 @@ export class RestClient {
         }
         const payload = await readJson(response);
         if (response.status >= 400) {
-            throw toError(this.options.codes, response.status, payload);
+            throw toError(this.options.codes, response.status, payload, this.options.environment);
         }
         return payload ?? null;
     }
@@ -135,10 +174,10 @@ async function readJson(response) {
     // Throws DecodeError (`integer_precision_exceeded`) rather than round an integer.
     return decodeJson(raw);
 }
-function toError(codes, status, payload) {
+function toError(codes, status, payload, environment) {
     if (payload === null || typeof payload !== "object") {
-        return new RestError(status, null, "");
+        return new RestError(status, null, "", { environment });
     }
     const body = payload;
-    return new RestError(status, typeof body.code === "string" ? codes.parse(body.code) : null, typeof body.message === "string" ? body.message : "");
+    return new RestError(status, typeof body.code === "string" ? codes.parse(body.code) : null, typeof body.message === "string" ? body.message : "", { reason: typeof body.reason === "string" ? body.reason : null, environment });
 }

@@ -1,3 +1,4 @@
+import { type ErrorGuidance, type SdkErrorCode } from "../guidance.js";
 import { OpenCodec, type ParsedCode } from "../wire/code.js";
 import { RestApi, type RestRequestContentType } from "./generated.js";
 export * from "./generated.js";
@@ -84,6 +85,13 @@ export type RestClientOptions = {
      * `recognised: false`, never dropped and never a parse failure.
      */
     codes: OpenCodec;
+    /** The configured environment, whose docs origin prefixes each error's guidance URL. */
+    environment?: string;
+    /**
+     * The environment id from Studio. The operations on a game's own routes,
+     * such as `postGamesSessions`, read the game from it.
+     */
+    environmentId?: string;
 };
 /**
  * A request that did not succeed.
@@ -97,7 +105,35 @@ export type RestClientOptions = {
 export declare class RestError extends Error {
     readonly status: number;
     readonly code: ParsedCode | null;
-    constructor(status: number, code: ParsedCode | null, message: string);
+    /** The additive reason a refusal carried, such as `redirect_not_allowed`. */
+    readonly reason: string | null;
+    /**
+     * What to do about it: the guidance for `code` (and `reason`), or for the
+     * bare HTTP status when the response carried no error envelope. An
+     * unrecognised code gets the `unknown-code` guidance and keeps its value.
+     */
+    readonly guidance: ErrorGuidance;
+    constructor(status: number, code: ParsedCode | null, message: string, options?: {
+        reason?: string | null;
+        environment?: string;
+    });
+}
+/**
+ * A request that never reached Haiven: the injected `fetch` rejected, as it
+ * does for a DNS failure, a refused connection or no network. There is no
+ * status and no server code, so it carries the SDK code
+ * `transport_unreachable` and its guidance; the rejection is its `cause`.
+ *
+ * Not a {@link RestError}: Haiven did not answer, and a caller that reads a
+ * `RestError`'s status as the server's answer must not see one here.
+ */
+export declare class HaivenTransportError extends Error {
+    readonly code: SdkErrorCode;
+    readonly guidance: ErrorGuidance;
+    constructor(message: string, options?: {
+        cause?: unknown;
+        environment?: string;
+    });
 }
 export declare class RestClient {
     private readonly options;

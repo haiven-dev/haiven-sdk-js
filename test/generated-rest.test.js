@@ -24,6 +24,23 @@ function clientOf(bodies) {
     return { client, sent };
 }
 describe("the generated REST operations", () => {
+    it("withholds the App ID from credential and inventory responses", async () => {
+        const { client } = clientOf([
+            { items: [{ gameId: 100427, credentialId: "connected", revokedAt: null }] },
+            { items: [{ gameId: 100427, ref: "sword", quantity: 1 }, { ref: "frame" }], revision: "abc" },
+            null,
+            {},
+        ]);
+        assert.deepEqual(await client.endpoints.getUsersMeGameCredentials(), {
+            items: [{ credentialId: "connected", revokedAt: null }],
+        });
+        assert.deepEqual(await client.endpoints.getUsersMeInventory(), {
+            items: [{ ref: "sword", quantity: 1 }, { ref: "frame" }],
+            revision: "abc",
+        });
+        assert.equal(await client.endpoints.getUsersMeGameCredentials(), null);
+        assert.deepEqual(await client.endpoints.getUsersMeInventory(), {});
+    });
     it("reads the Message of the Day before sign-in, by integration id", async () => {
         const motd = { id: "m1", body: "New rewards are live.", startsAt: "2026-10-03T00:00:00Z" };
         const { client, sent } = clientOf([motd]);

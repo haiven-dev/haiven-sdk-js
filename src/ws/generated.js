@@ -14,6 +14,8 @@ export const WsTypes = {
     ChatChannelActive: "chat.channel.active",
     /** `chat.channel.deleted`: a server event. */
     ChatChannelDeleted: "chat.channel.deleted",
+    /** `chat.channel.removed`: a server event. */
+    ChatChannelRemoved: "chat.channel.removed",
     /** `chat.channel.updated`: a server event. */
     ChatChannelUpdated: "chat.channel.updated",
     /** `chat.community.deleted`: a server event. */
@@ -36,6 +38,8 @@ export const WsTypes = {
     ChatMessageDeleted: "chat.message.deleted",
     /** `chat.message.moderated`: a server event. */
     ChatMessageModerated: "chat.message.moderated",
+    /** `chat.message.reaction`: a server event. */
+    ChatMessageReaction: "chat.message.reaction",
     /** `chat.message.updated`: a server event. */
     ChatMessageUpdated: "chat.message.updated",
     /** `chat.send`: a client request, the reply to a request. */
@@ -113,21 +117,21 @@ export class WsApi {
         return this.send("chat.channel.active", payload);
     }
     /**
-     * Sends `chat.edit`. Answered by `chat.edit` (ChatMessageSubmissionV0), or refused with an error code. Fans out `chat.message.updated`.
+     * Sends `chat.edit`. Answered by `chat.edit` (V0.ChatMessageSubmission), or refused with an error code. Fans out `chat.message.updated`.
      *
      * Schema: chat-edit-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, message_not_found.
+     * Error codes (open: an unlisted code is still possible): emoji_not_owned, forbidden, internal_error, invalid_emoji, invalid_payload, message_not_found.
      */
     chatEdit(payload) {
         return this.send("chat.edit", payload);
     }
     /**
-     * Sends `chat.send`. Answered by `chat.send` (ChatMessageSubmissionV0), or refused with an error code. Fans out `chat.message`.
+     * Sends `chat.send`. Answered by `chat.send` (V0.ChatMessageSubmission), or refused with an error code. Fans out `chat.message`.
      *
      * Schema: chat-send-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, forbidden, internal_error, invalid_channel_id, invalid_parent_message_id, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, emoji_not_owned, forbidden, internal_error, invalid_channel_id, invalid_emoji, invalid_parent_message_id, invalid_payload, not_channel_member.
      */
     chatSend(payload) {
         return this.send("chat.send", payload);
@@ -143,7 +147,7 @@ export class WsApi {
         return this.send("chat.typing", payload);
     }
     /**
-     * Sends `notifications.get`. Answered by `notifications.get` (NotificationV0), or refused with an error code.
+     * Sends `notifications.get`. Answered by `notifications.get` (V0.Notification), or refused with an error code.
      *
      * Schema: notification-get-request/v0
      *
@@ -153,7 +157,7 @@ export class WsApi {
         return this.send("notifications.get", payload);
     }
     /**
-     * Sends `notifications.list`. Answered by `notifications.list` (NotificationListV0), or refused with an error code.
+     * Sends `notifications.list`. Answered by `notifications.list` (V0.NotificationList), or refused with an error code.
      *
      * Error codes (open: an unlisted code is still possible): db_failed, internal_error, invalid_payload.
      */
@@ -161,7 +165,7 @@ export class WsApi {
         return this.send("notifications.list");
     }
     /**
-     * Sends `notifications.list.unread`. Answered by `notifications.list.unread` (NotificationListV0), or refused with an error code.
+     * Sends `notifications.list.unread`. Answered by `notifications.list.unread` (V0.NotificationList), or refused with an error code.
      *
      * Error codes (open: an unlisted code is still possible): db_failed, internal_error, invalid_payload.
      */
@@ -179,7 +183,7 @@ export class WsApi {
         return this.send("notifications.read", payload);
     }
     /**
-     * Sends `notifications.update`. Answered by `notifications.update` (NotificationV0), or refused with an error code.
+     * Sends `notifications.update`. Answered by `notifications.update` (V0.Notification), or refused with an error code.
      *
      * Schema: notification-update-request/v0
      *
@@ -189,7 +193,7 @@ export class WsApi {
         return this.send("notifications.update", payload);
     }
     /**
-     * Sends `p2p.ice.servers`. Answered by `p2p.ice.servers` (P2pIceServersReplyV0), or refused with an error code.
+     * Sends `p2p.ice.servers`. Answered by `p2p.ice.servers` (V0.P2pIceServersReply), or refused with an error code.
      *
      * Error codes (open: an unlisted code is still possible): internal_error, rate_limited, relay_unavailable, session_not_found.
      */
@@ -227,7 +231,7 @@ export class WsApi {
         return this.send("session.peer.connected", payload);
     }
     /**
-     * Sends `session.resume`. Answered by `session.resume` (SessionResumeReplyV0), or refused with an error code.
+     * Sends `session.resume`. Answered by `session.resume` (V0.SessionResumeReply), or refused with an error code.
      *
      * Schema: session-resume-request/v0
      *
@@ -268,7 +272,7 @@ export class WsEventRouter {
         };
     }
     /**
-     * `account.identity.link.failed`, carrying AccountIdentityLinkFailedV0.
+     * `account.identity.link.failed`, carrying V0.AccountIdentityLinkFailed.
      *
      * Schema: account-identity-link-failed/v0
      */
@@ -276,7 +280,7 @@ export class WsEventRouter {
         return this.on("account.identity.link.failed", handler);
     }
     /**
-     * `account.identity.linked`, carrying AccountIdentityLinkedV0.
+     * `account.identity.linked`, carrying V0.AccountIdentityLinked.
      *
      * Schema: account-identity-linked/v0
      */
@@ -284,7 +288,7 @@ export class WsEventRouter {
         return this.on("account.identity.linked", handler);
     }
     /**
-     * `agegate.updated`, carrying AgegateUpdatedV0.
+     * `agegate.updated`, carrying V0.AgegateUpdated.
      *
      * Schema: agegate-updated/v0
      */
@@ -292,7 +296,7 @@ export class WsEventRouter {
         return this.on("agegate.updated", handler);
     }
     /**
-     * `chat.channel`, carrying ChatChannelV0.
+     * `chat.channel`, carrying V0.ChatChannel.
      *
      * Schema: chat-channel/v0
      */
@@ -300,7 +304,7 @@ export class WsEventRouter {
         return this.on("chat.channel", handler);
     }
     /**
-     * `chat.channel.deleted`, carrying ChatChannelV0.
+     * `chat.channel.deleted`, carrying V0.ChatChannel.
      *
      * Schema: chat-channel/v0
      */
@@ -308,7 +312,15 @@ export class WsEventRouter {
         return this.on("chat.channel.deleted", handler);
     }
     /**
-     * `chat.channel.updated`, carrying ChatChannelV0.
+     * `chat.channel.removed`, carrying V0.ChatChannelRemoved.
+     *
+     * Schema: chat-channel-removed/v0
+     */
+    onChatChannelRemoved(handler) {
+        return this.on("chat.channel.removed", handler);
+    }
+    /**
+     * `chat.channel.updated`, carrying V0.ChatChannel.
      *
      * Schema: chat-channel/v0
      */
@@ -316,7 +328,7 @@ export class WsEventRouter {
         return this.on("chat.channel.updated", handler);
     }
     /**
-     * `chat.community.deleted`, carrying ChatCommunityDeletedV0.
+     * `chat.community.deleted`, carrying V0.ChatCommunityDeleted.
      *
      * Schema: chat-community-deleted/v0
      */
@@ -324,7 +336,7 @@ export class WsEventRouter {
         return this.on("chat.community.deleted", handler);
     }
     /**
-     * `chat.community.member.joined`, carrying ChatCommunityMemberV0.
+     * `chat.community.member.joined`, carrying V0.ChatCommunityMember.
      *
      * Schema: chat-community-member/v0
      */
@@ -332,7 +344,7 @@ export class WsEventRouter {
         return this.on("chat.community.member.joined", handler);
     }
     /**
-     * `chat.community.member.left`, carrying ChatCommunityMemberV0.
+     * `chat.community.member.left`, carrying V0.ChatCommunityMember.
      *
      * Schema: chat-community-member/v0
      */
@@ -340,7 +352,7 @@ export class WsEventRouter {
         return this.on("chat.community.member.left", handler);
     }
     /**
-     * `chat.community.updated`, carrying ChatCommunityUpdateV0.
+     * `chat.community.updated`, carrying V0.ChatCommunityUpdate.
      *
      * Schema: chat-community-update/v0
      */
@@ -348,7 +360,7 @@ export class WsEventRouter {
         return this.on("chat.community.updated", handler);
     }
     /**
-     * `chat.dm.left`, carrying ChatDmV0.
+     * `chat.dm.left`, carrying V0.ChatDm.
      *
      * Schema: chat-dm/v0
      */
@@ -356,7 +368,7 @@ export class WsEventRouter {
         return this.on("chat.dm.left", handler);
     }
     /**
-     * `chat.dm.new`, carrying ChatDmV0.
+     * `chat.dm.new`, carrying V0.ChatDm.
      *
      * Schema: chat-dm/v0
      */
@@ -364,7 +376,7 @@ export class WsEventRouter {
         return this.on("chat.dm.new", handler);
     }
     /**
-     * `chat.message`, carrying ChatMessageV0.
+     * `chat.message`, carrying V0.ChatMessage.
      *
      * Schema: chat-message/v0
      */
@@ -372,7 +384,7 @@ export class WsEventRouter {
         return this.on("chat.message", handler);
     }
     /**
-     * `chat.message.deleted`, carrying ChatMessageV0.
+     * `chat.message.deleted`, carrying V0.ChatMessage.
      *
      * Schema: chat-message/v0
      */
@@ -380,7 +392,7 @@ export class WsEventRouter {
         return this.on("chat.message.deleted", handler);
     }
     /**
-     * `chat.message.moderated`, carrying ChatMessageModeratedV0.
+     * `chat.message.moderated`, carrying V0.ChatMessageModerated.
      *
      * Schema: chat-message-moderated/v0
      */
@@ -388,7 +400,15 @@ export class WsEventRouter {
         return this.on("chat.message.moderated", handler);
     }
     /**
-     * `chat.message.updated`, carrying ChatMessageV0.
+     * `chat.message.reaction`, carrying V0.ChatMessageReaction.
+     *
+     * Schema: chat-message-reaction/v0
+     */
+    onChatMessageReaction(handler) {
+        return this.on("chat.message.reaction", handler);
+    }
+    /**
+     * `chat.message.updated`, carrying V0.ChatMessage.
      *
      * Schema: chat-message/v0
      */
@@ -396,7 +416,7 @@ export class WsEventRouter {
         return this.on("chat.message.updated", handler);
     }
     /**
-     * `chat.typing`, carrying ChatTypingV0.
+     * `chat.typing`, carrying V0.ChatTyping.
      *
      * Schema: chat-typing/v0
      */
@@ -404,7 +424,7 @@ export class WsEventRouter {
         return this.on("chat.typing", handler);
     }
     /**
-     * `entitlements.updated`, carrying EntitlementsUpdatedV0.
+     * `entitlements.updated`, carrying V0.EntitlementsUpdated.
      *
      * Schema: entitlements-updated/v0
      */
@@ -412,7 +432,7 @@ export class WsEventRouter {
         return this.on("entitlements.updated", handler);
     }
     /**
-     * `friends.removed`, carrying FriendRemovedV0.
+     * `friends.removed`, carrying V0.FriendRemoved.
      *
      * Schema: friend-removed/v0
      */
@@ -420,7 +440,7 @@ export class WsEventRouter {
         return this.on("friends.removed", handler);
     }
     /**
-     * `friends.request.accepted`, carrying FriendRelationshipV0.
+     * `friends.request.accepted`, carrying V0.FriendRelationship.
      *
      * Schema: friend-relationship/v0
      */
@@ -428,7 +448,7 @@ export class WsEventRouter {
         return this.on("friends.request.accepted", handler);
     }
     /**
-     * `friends.request.new`, carrying FriendRequestV0.
+     * `friends.request.new`, carrying V0.FriendRequest.
      *
      * Schema: friend-request/v0
      */
@@ -436,7 +456,7 @@ export class WsEventRouter {
         return this.on("friends.request.new", handler);
     }
     /**
-     * `motd`, carrying MotdV0.
+     * `motd`, carrying V0.Motd.
      *
      * Schema: motd/v0
      */
@@ -444,7 +464,7 @@ export class WsEventRouter {
         return this.on("motd", handler);
     }
     /**
-     * `notifications.delete`, carrying NotificationDeleteV0.
+     * `notifications.delete`, carrying V0.NotificationDelete.
      *
      * Schema: notification-delete/v0
      */
@@ -452,7 +472,7 @@ export class WsEventRouter {
         return this.on("notifications.delete", handler);
     }
     /**
-     * `notifications.new`, carrying NotificationV0.
+     * `notifications.new`, carrying V0.Notification.
      *
      * Schema: notification/v0
      */
@@ -460,7 +480,7 @@ export class WsEventRouter {
         return this.on("notifications.new", handler);
     }
     /**
-     * `p2p.signal.ack`, carrying P2pSignalAckEventV0.
+     * `p2p.signal.ack`, carrying V0.P2pSignalAckEvent.
      *
      * Schema: p2p-signal-ack-event/v0
      */
@@ -468,7 +488,7 @@ export class WsEventRouter {
         return this.on("p2p.signal.ack", handler);
     }
     /**
-     * `p2p.signal.received`, carrying P2pSignalReceivedV0.
+     * `p2p.signal.received`, carrying V0.P2pSignalReceived.
      *
      * Schema: p2p-signal-received/v0
      */
@@ -476,7 +496,7 @@ export class WsEventRouter {
         return this.on("p2p.signal.received", handler);
     }
     /**
-     * `presence.updated`, carrying PresenceV0.
+     * `presence.updated`, carrying V0.Presence.
      *
      * Schema: presence/v0
      */
@@ -484,7 +504,7 @@ export class WsEventRouter {
         return this.on("presence.updated", handler);
     }
     /**
-     * `session.closed`, carrying SessionClosedV0.
+     * `session.closed`, carrying V0.SessionClosed.
      *
      * Schema: session-closed/v0
      */
@@ -492,7 +512,7 @@ export class WsEventRouter {
         return this.on("session.closed", handler);
     }
     /**
-     * `session.member.joined`, carrying SessionMemberJoinedV0.
+     * `session.member.joined`, carrying V0.SessionMemberJoined.
      *
      * Schema: session-member-joined/v0
      */
@@ -500,7 +520,7 @@ export class WsEventRouter {
         return this.on("session.member.joined", handler);
     }
     /**
-     * `session.member.left`, carrying SessionMemberLeftV0.
+     * `session.member.left`, carrying V0.SessionMemberLeft.
      *
      * Schema: session-member-left/v0
      */
@@ -508,7 +528,7 @@ export class WsEventRouter {
         return this.on("session.member.left", handler);
     }
     /**
-     * `session.updated`, carrying SessionUpdatedV0.
+     * `session.updated`, carrying V0.SessionUpdated.
      *
      * Schema: session-updated/v0
      */

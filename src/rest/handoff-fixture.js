@@ -21,6 +21,10 @@ export class HandoffFixture {
     advance(seconds) {
         this.nowMs += seconds * 1_000;
     }
+    /** The fixture clock, in Unix milliseconds. */
+    now() {
+        return this.nowMs;
+    }
     credential(name) {
         const credential = this.definition.credentials[name];
         if (!credential)
@@ -63,7 +67,7 @@ export class HandoffFixture {
         }
         if (path === "/v0/auth/handoff/exchange" && init.method === "POST") {
             this.requests.exchange += 1;
-            return this.exchange(init.headers, init.body);
+            return await this.exchange(init.headers, init.body);
         }
         return this.respond(404, { status: 404, code: "not_found", message: "fixture route not found" });
     };
@@ -75,7 +79,7 @@ export class HandoffFixture {
         return this.respond(200, {
             accessToken: credential.access_token,
             tokenType: credential.token_type,
-            expiresAt: new Date(this.nowMs + expiresIn * 1_000).toISOString(),
+            expiresAt: Number.isFinite(expiresIn) ? new Date(this.nowMs + expiresIn * 1_000).toISOString() : null,
         }, true);
     }
     create(headers, rawBody) {
@@ -96,8 +100,8 @@ export class HandoffFixture {
         if (body.codeChallengeMethod !== "S256")
             return this.error(400, "unsupported_pkce");
         const code = `fixture-handoff-code-${this.nextCode++}`;
-        const tokenExpiresAt = this.startMs + credential.expires_in * 1_000;
-        const codeExpiresAt = Math.min(this.nowMs + this.definition.code_ttl_seconds * 1_000, tokenExpiresAt);
+        const tokenExpiresAt = credential.expires_in === null ? null : this.startMs + credential.expires_in * 1_000;
+        const codeExpiresAt = Math.min(this.nowMs + this.definition.code_ttl_seconds * 1_000, tokenExpiresAt ?? Number.POSITIVE_INFINITY);
         this.codes.set(code, {
             integrationId: integration.id,
             redirectUri: body.redirectUri,
@@ -113,7 +117,7 @@ export class HandoffFixture {
             expiresAt: new Date(codeExpiresAt).toISOString(),
         }, true);
     }
-    exchange(headers, rawBody) {
+    async exchange(headers, rawBody) {
         if (headers["Content-Type"] !== "application/x-www-form-urlencoded") {
             return this.error(400, "invalid_handoff_request");
         }
@@ -130,15 +134,16 @@ export class HandoffFixture {
         this.codes.delete(code);
         if (!record)
             return this.error(400, "invalid_handoff_code");
-        const challenge = Object.values(this.definition.verifiers).find((candidate) => candidate.value === verifier)?.challenge;
+        // S256, as the provider computes it: the verifier may be the SDK's own.
+        const challenge = await s256(verifier);
         if (record.integrationId !== integrationId ||
             record.redirectUri !== redirectUri ||
             record.challenge !== challenge ||
             record.codeExpiresAt <= this.nowMs) {
             return this.error(400, "invalid_handoff_code");
         }
-        const expiresIn = Math.floor((record.tokenExpiresAt - this.nowMs) / 1_000);
-        if (expiresIn <= 0)
+        const expiresIn = record.tokenExpiresAt === null ? null : Math.floor((record.tokenExpiresAt - this.nowMs) / 1_000);
+        if (expiresIn !== null && expiresIn <= 0)
             return this.expired();
         return this.respond(200, {
             access_token: record.credential.access_token,
@@ -150,7 +155,10 @@ export class HandoffFixture {
         const token = headers.Authorization?.replace(/^Bearer /, "");
         return Object.values(this.definition.credentials).find((item) => item.access_token === token) ?? null;
     }
+    /** Seconds left on a credential, or `Infinity` for a durable one. */
     remainingSeconds(credential) {
+        if (credential.expires_in === null)
+            return Number.POSITIVE_INFINITY;
         return Math.floor((this.startMs + credential.expires_in * 1_000 - this.nowMs) / 1_000);
     }
     findIntegration(id) {
@@ -185,4 +193,12 @@ export class HandoffFixture {
             text: async () => JSON.stringify(body),
         };
     }
+}
+/** The RFC 7636 S256 code challenge of a verifier. */
+async function s256(verifier) {
+    const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    let binary = "";
+    for (const byte of digest)
+        binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }

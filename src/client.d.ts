@@ -2,38 +2,74 @@ import { RestClient, type FetchLike, type TokenStore } from "./rest/client.js";
 import { HandoffCoordinator, type HandoffCoordinatorOptions } from "./handoff/core.js";
 import { Session, type SessionOptions } from "./ws/session.js";
 import type { SocketLike } from "./ws/protocol.js";
+import { type ResolvedHaivenConfig } from "./guidance.js";
 export type { FetchLike, ResponseLike, RestClientOptions, StoredCredential, TokenStore } from "./rest/client.js";
-export { RestClient, RestError } from "./rest/client.js";
+export { HaivenTransportError, RestClient, RestError } from "./rest/client.js";
 export * from "./handoff/index.js";
 export { FOUNDER_STATUS, findPlayerStatus, founderStatus, getGameAccess } from "./player-access.js";
 export * from "./rest/generated.js";
 export { HaivenChat, outgoingStateFor } from "./chat.js";
-export type { HaivenChatOptions, OutgoingChatMessage, OutgoingChatState } from "./chat.js";
+export type { HaivenChatListener, HaivenChatOptions, OutgoingChatMessage, OutgoingChatState } from "./chat.js";
+export { SessionChatChannelFilter } from "./session-chat.js";
+export type { SessionChatAdmission, SessionChatChannelFilterOptions } from "./session-chat.js";
 export { RewardClaims, RewardClaimSessionChangedError, browserRewardClaimStore, classifyRewardError, confirmReward, formatUuidV7, grantReward, memoryRewardClaimStore, newUuidV7, rewardConfirmation, } from "./rewards.js";
 export type { RewardClaimIntentStore, RewardClaimOutcome, RewardClaimResult, RewardClaimsOptions, RewardConfirmation, SavedRewardClaim, } from "./rewards.js";
-export { Session, classifyClose, closeMayReconnect, closeRequiresSignIn } from "./ws/session.js";
+export { Session, WsRequestClosedError, WsRequestError, classifyClose, closeMayReconnect, closeRequiresSignIn, } from "./ws/session.js";
+export { credentialActionForAuthenticationFailure, credentialActionForHttpStatus, credentialActionForSocketClose, } from "./ws/credential-lifecycle.js";
+export type { CredentialAction } from "./ws/credential-lifecycle.js";
 export * from "./ws/generated.js";
-export type { SessionClose, SessionCloseKind, SessionEvent, SessionOptions, SessionState, } from "./ws/session.js";
+export type { SessionClose, SessionCloseKind, SessionEvent, SessionOptions, SessionState, WsAwaitableRequestType, WsReply, WsRequestOptions, } from "./ws/session.js";
 export type { ClientFrame, DroppedFrames, RawServerFrame, ServerFrame, SocketLike, } from "./ws/protocol.js";
+export { HaivenConfigError, describeError, guidanceFor, parseHaivenConfig, resolveConfig } from "./guidance.js";
+export type { ErrorGuidance, GuidanceAction, GuidanceOptions, GuidanceSurface, HaivenConfig, ResolvedHaivenConfig, SdkErrorCode, } from "./guidance.js";
+export type { HandoffErrorOptions } from "./handoff/credential.js";
 export { OpenCodec } from "./wire/code.js";
 export type { ParsedCode } from "./wire/code.js";
 export { DecodeError, INTEGER_PRECISION_EXCEEDED } from "./wire/json.js";
 export type { DecodeErrorCode } from "./wire/json.js";
-export { TelemetryReporter, type TelemetryDiagnostic, type TelemetryEnvironment, type TelemetryErrorDetails, type TelemetryPlatform, type TelemetryReporterOptions, type TelemetryRuntime, type TelemetryTransport, } from "./telemetry.js";
-export type HaivenClientOptions = {
+export { TelemetryReporter, type TelemetryConsent, type TelemetryDiagnostic, type TelemetryEnvironment, type TelemetryErrorDetails, type TelemetryPlatform, type TelemetryReporterOptions, type TelemetryRuntime, type TelemetryTransport, } from "./telemetry.js";
+/**
+ * The two explicit URLs, given together. A client names both or neither:
+ * without `environment` or `integrationId` there is nothing to derive the
+ * missing one from, so construction refuses half a pair.
+ */
+export type HaivenClientUrls = {
     /**
-     * The REST root, including the version prefix — `https://api.haiven.ai/v0`.
+     * The REST root, including the version prefix — `https://haiven.gg/v0`.
      *
      * Explicit for the reason F17 recorded: the relative `/v0` two shipped
-     * clients use is not portable off the serving origin.
+     * clients use is not portable off the serving origin. Leave it out and
+     * name `environment` and `integrationId` instead to have the preset
+     * derive it; `apiBaseUrl` overrides that.
      */
     baseUrl: string;
     /**
      * The socket URL. Separate from `baseUrl` rather than derived from it,
-     * because deriving means guessing a scheme swap and a path, and a deployment
-     * that terminates the socket somewhere else has no way to say so.
+     * because a deployment that terminates the socket somewhere else has to
+     * be able to say so.
      */
     socketUrl: string;
+} | {
+    baseUrl?: undefined;
+    /** Overrides the realtime URL the environment preset derives. */
+    socketUrl?: string;
+};
+export type HaivenClientOptions = HaivenClientUrls & {
+    /**
+     * Copied from the config you download in Studio at https://haiven.gg. With `integrationId`, the client derives its
+     * REST, realtime, sign-in and exchange URLs from that config, and validates
+     * the configuration at construction with no network call: a bad value
+     * throws `HaivenConfigError` with an SDK code.
+     */
+    environment?: string;
+    /** The public integration id from Studio > SDK. */
+    integrationId?: string;
+    /** The sign-in redirect registered on the integration. */
+    redirectUri?: string;
+    /** The app id from Studio, for calls that name the app: the app UUID in a Studio address. */
+    appId?: string;
+    /** An absolute https REST root ending in `/v0`, overriding the preset's. */
+    apiBaseUrl?: string;
     fetch: FetchLike;
     /**
      * Where the access token lives. Read by both transports, written by the
@@ -72,6 +108,11 @@ export type HaivenClientOptions = {
     retainEvents?: SessionOptions["retainEvents"];
 };
 /**
+ * What `createHandoff` takes. The entry URL, integration id and redirect come
+ * from the client's configuration when it has one.
+ */
+export type HandoffOptions = Omit<HandoffCoordinatorOptions, "entryUrl" | "integrationId" | "redirectUrl"> & Partial<Pick<HandoffCoordinatorOptions, "entryUrl" | "integrationId" | "redirectUrl">>;
+/**
  * A client over both transports, sharing one token and one vocabulary.
  *
  * The socket is opened lazily by {@link connect} rather than in the constructor.
@@ -82,8 +123,15 @@ export type HaivenClientOptions = {
  */
 export declare class HaivenClient {
     readonly rest: RestClient;
+    /**
+     * The validated configuration and the URLs derived from it, or null when
+     * the client was built from explicit `baseUrl` and `socketUrl` alone.
+     */
+    readonly config: ResolvedHaivenConfig | null;
     private readonly options;
     private readonly codec;
+    private readonly baseUrl;
+    private readonly socketUrl;
     private sessionValue;
     constructor(options: HaivenClientOptions);
     /** The live session, or null before {@link connect} or after {@link close}. */
@@ -102,7 +150,7 @@ export declare class HaivenClient {
      * REST requests and an already-open socket therefore observe the exchanged
      * credential without a second synchronization path.
      */
-    createHandoff(options: HandoffCoordinatorOptions): HandoffCoordinator;
+    createHandoff(options: HandoffOptions): HandoffCoordinator;
     /**
      * Closes the socket if one is open, and forgets it.
      *

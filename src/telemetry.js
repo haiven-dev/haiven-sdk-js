@@ -1,13 +1,26 @@
 const maxNameBytes = 64;
 const maxTextBytes = 256;
 const maxAnnotations = 4;
+// The proposed cap for a diagnostic report is 1 MiB in total after compression.
+// It is not final and may change. The reporter sends uncompressed JSON, so
+// capping the encoded body at 1 MiB keeps every compressed form under the cap
+// too.
+const maxReportBytes = 1024 * 1024;
 const utf8 = new TextEncoder();
+const consentModes = ["disabled", "essential", "extended"];
 /**
  * Privacy-bounded SDK error reporting.
  *
- * @experimental Not covered by the SDK's compatibility promise yet. Consent and
- * size behaviour will change once the SDK telemetry design, still under
- * review, settles.
+ * @experimental Not covered by the SDK's compatibility promise yet. The consent
+ * gating below is settled, but the error-report route and its report shape still
+ * await their own decision and approvals, so they may change or be removed. Do
+ * not set `extended` in a shipped game yet.
+ *
+ * An error report is a diagnostic report, so it is sent only while the consent
+ * mode is `extended`, which the host sets after the player opts in. Under the
+ * default `disabled` mode, and under `essential`, `report` sends nothing and
+ * returns false. A report carries no log lines and is held to a proposed cap of
+ * 1 MiB in total.
  *
  * `report` absorbs every reporting failure and returns false. `capture` starts a
  * report and immediately rethrows the exact original value, so telemetry can
@@ -15,12 +28,29 @@ const utf8 = new TextEncoder();
  */
 export class TelemetryReporter {
     options;
+    consentMode;
     constructor(options) {
         this.options = options;
+        this.consentMode = consentOrDisabled(options.consent);
+    }
+    /** The consent mode currently in force. */
+    get consent() {
+        return this.consentMode;
+    }
+    /**
+     * Records a new consent mode from the host, effective for the next report.
+     * Withdrawing consent stops reporting at once. An unrecognised value is
+     * treated as `disabled`.
+     */
+    setConsent(consent) {
+        this.consentMode = consentOrDisabled(consent);
     }
     async report(error, details) {
+        if (this.consentMode !== "extended")
+            return false;
         try {
             const request = this.toRequest(error, details);
+            assertReportSize(request);
             await this.options.rest.request("/sdk/telemetry/errors", {
                 method: "POST",
                 body: request,
@@ -94,6 +124,15 @@ export class TelemetryReporter {
     }
 }
 class TelemetryInputError extends Error {
+}
+function consentOrDisabled(consent) {
+    return consentModes.includes(consent) ? consent : "disabled";
+}
+function assertReportSize(report) {
+    const bytes = utf8.encode(JSON.stringify(report)).length;
+    if (bytes > maxReportBytes) {
+        throw new TelemetryInputError(`report is ${bytes} bytes; at most ${maxReportBytes} are allowed`);
+    }
 }
 function errorType(error) {
     if (error instanceof Error && error.name)

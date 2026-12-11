@@ -12,11 +12,32 @@ export type AccessAgeVerificationRequest = {
     "options"?: VerificationOptions;
     "subject"?: VerificationSubject;
 };
+/** Part of AccessInsights. */
+export type AccessCounts = {
+    "owners"?: number;
+    "purchased"?: number;
+};
+/** Part of AppInsights. */
+export type AccessInsights = {
+    /** ByCountry lists each country with at least 10 Owners, "" when unknown, most owners first, whose buyers and other owners are each none or at least 10; OtherCountries sums the rest. */
+    "byCountry"?: Array<CountryAccess>;
+    /** Free is whether the game is marked free, in which case nobody needs a grant and Owners is 0. */
+    "free"?: boolean;
+    "otherCountries"?: AccessCounts;
+    /** Owners is players with an unrevoked grant of one of the game's access items; Purchased how many of those bought it. */
+    "owners"?: number;
+    "purchased"?: number;
+};
 /** Returned by GET /users/me/entitlements. */
 export type AccountEntitlementsResponse = {
     "asOf"?: string;
     "entitlements"?: Array<EntitlementResponse>;
+    /** ProjectionVersion is the entitlement projection version the answer was read at. Only a web bearer gets it: it counts the whole account, so a game would learn of a purchase in another game. */
     "projectionVersion"?: number;
+    /** Revision names the records of a game's answer and is also its ETag. A game compares it only for equality. A web bearer does not get it. */
+    "revision"?: string;
+    /** Snapshot is the signed offline copy of a game's answer, a JWS with typ haiven-offline+jwt. It is left out while the deployment's offline entitlements snapshot is off, and for a web bearer. */
+    "snapshot"?: string;
 };
 /** Part of UserSettingsData. */
 export type AccountSettings = {
@@ -116,7 +137,7 @@ export type AnalyticsSDK = {
     "name"?: string;
     "version"?: string;
 };
-/** Part of AnnouncementPage. */
+/** Returned by GET /announcements/{announcement_id}. Part of AnnouncementPage. */
 export type Announcement = {
     "body"?: string;
     "category"?: "news" | "patch_notes";
@@ -124,6 +145,8 @@ export type Announcement = {
     "coverImageUrl"?: string;
     "id"?: string;
     "publishedAt"?: string;
+    /** Read is true once the caller has opened the post, and for posts published before they signed up. */
+    "read"?: boolean;
     "title"?: string;
 };
 /** Returned by GET /announcements. */
@@ -144,10 +167,24 @@ export type App = {
     "publishedAt"?: string;
     "publishers"?: Array<string>;
     "releaseDate"?: string;
+    "releaseKind"?: string;
     "shortDescription"?: string;
     "status"?: string;
     "steamId"?: number;
     "updatedAt"?: string;
+};
+/** Returned by GET /apps/{app_id}/communities. */
+export type AppCommunitiesResponse = {
+    "communities"?: Array<AppCommunityCard>;
+};
+/** Part of AppCommunitiesResponse. */
+export type AppCommunityCard = {
+    "coverUrl"?: string;
+    "iconUrl"?: string;
+    "id"?: string;
+    "isOfficial"?: boolean;
+    "memberCount"?: number;
+    "name"?: string;
 };
 /** Returned by GET /studios/apps/steam/import. */
 export type AppImport = {
@@ -161,6 +198,18 @@ export type AppImport = {
     "steamId"?: number;
     "videos"?: Array<Movie>;
 };
+/** Returned by GET /studios/{studio_id}/apps/{app_id}/insights. */
+export type AppInsights = {
+    /** Access is who holds the game today, whatever the window. */
+    "access"?: AccessInsights;
+    /** Days is the window the daily series and the view and play counts cover, ending today. */
+    "days"?: number;
+    "follows"?: MarkInsights;
+    /** Play is what the game's SDK reported from production builds in the window, across every integration registered to the app. */
+    "play"?: PlayInsights;
+    "views"?: ViewInsights;
+    "wishlist"?: WishlistInsights;
+};
 /** Returned by GET /studios/{studio_id}/apps/{app_id}/media. Part of StoreApp. */
 export type AppMedia = {
     "heroImage"?: StoreArtItem;
@@ -170,7 +219,7 @@ export type AppMedia = {
     "square"?: StoreArtItem;
     "videos"?: Array<VideoItem>;
 };
-/** Returned by GET /apps. */
+/** Returned by GET /apps, GET /users/me/follows, GET /users/me/games, and 1 more. */
 export type AppPage = {
     "items"?: Array<StoreCard>;
     /** Total counts every match across all pages. */
@@ -203,6 +252,12 @@ export type AppearanceSettings = {
     "text_size"?: "sm" | "md" | "lg" | "xl" | "2xl";
     "theme"?: "dark-void" | "cosmic-purple" | "cosmic-blue" | "aurora";
 };
+/** Part of ChannelAudience. */
+export type AudienceSetting = {
+    "groupIds"?: Array<string>;
+    "mode"?: "everyone" | "listed";
+    "roleIds"?: Array<string>;
+};
 /** Returned by POST /users/me/presence/availability. Sent by POST /users/me/presence/availability. Part of PresenceMessage. */
 export type Availability = {
     "expiresAt"?: string;
@@ -219,6 +274,16 @@ export type AvatarFramesResponse = {
 };
 /** Part of RewardEligibilityResponse. */
 export type Basis = "active_subscription" | "no_subscription";
+/** Returned by GET /users/me/block. */
+export type BlockedUser = {
+    "avatarFrame"?: string;
+    "blockedId"?: string;
+    "blockerId"?: string;
+    "createdAt"?: string;
+    "displayName"?: string;
+    "profileImageUrl"?: string;
+    "username"?: string;
+};
 /** Returned by GET /studios/{studio_id}/apps/{app_id}/builds. Part of GetBuildPlatformsByIDResponse. */
 export type Build = {
     "appId"?: string;
@@ -266,10 +331,27 @@ export type ChangePasswordRequest = {
 };
 /** Part of CommunitiesListResponse. */
 export type Channel = {
+    /** CanSend is whether the reader may post here, so a client can disable the input. */
+    "canSend"?: boolean;
     "hasUnread"?: boolean;
     "id"?: string;
     "lastReadId"?: string;
     "name"?: string;
+};
+/** Returned by PUT /chat/communities/{community_id}/channels/{channel_id}/audience. Sent by PUT /chat/communities/{community_id}/channels/{channel_id}/audience. Part of ChannelResponse. */
+export type ChannelAudience = {
+    "send"?: AudienceSetting;
+    "view"?: AudienceSetting;
+};
+/** Returned by GET /chat/communities/{community_id}/channels. */
+export type ChannelResponse = {
+    "audience"?: ChannelAudience;
+    "canSend"?: boolean;
+    "category"?: string;
+    "channelType"?: string;
+    "id"?: string;
+    "name"?: string;
+    "position"?: number;
 };
 /** Sent by POST /users/me/rewards/claims. */
 export type ClaimRewardRequest = {
@@ -284,15 +366,25 @@ export type ClaimRewardRequest = {
 };
 /** Returned by GET /chat/communities, POST /chat/communities/discovery/{community_id}/preview, GET /chat/communities/{community_id}. */
 export type CommunitiesListResponse = {
+    /** ActiveNowCount is how many members are online, away or busy right now; invisible ones are left out. */
+    "activeNowCount"?: number;
+    /** AppID is the game the community is about, or null. */
+    "appId"?: string | null;
     "channels"?: Array<Channel>;
     "coverUrl"?: string;
     "iconUrl"?: string;
     "id"?: string;
+    /** IsOfficial is true for the community a game points at as its official one (apps.official_community_id). */
+    "isOfficial"?: boolean;
+    "joinPolicy"?: "open" | "invite_only";
+    /** LastActiveAt is when a public channel last had a visible message; null if none has. */
+    "lastActiveAt"?: string | null;
     "memberCount"?: number;
     "name"?: string;
     "owner"?: Summary;
     "ownerId"?: string;
     "ownerType"?: "user" | "studio";
+    "visibility"?: "public" | "private";
 };
 /** Returned by GET /chat/communities/{community_id}/groups/{group_id}/members. */
 export type CommunityGroupMembersPage = {
@@ -303,8 +395,22 @@ export type CommunityGroupMembersPage = {
 /** Part of ListCommunityMembersResponse. */
 export type CommunityGroupSummary = {
     "color"?: string;
+    /** Icon is the group's emoji, or null when the group has none. */
+    "icon"?: Emoji | null;
     "id"?: string;
     "name"?: string;
+};
+/** Part of CommunityJoinRequestsPage. */
+export type CommunityJoinRequest = {
+    "createdAt"?: string;
+    "id"?: string;
+    "user"?: Summary;
+};
+/** Returned by GET /chat/communities/{community_id}/join-requests. */
+export type CommunityJoinRequestsPage = {
+    "count"?: number;
+    "nextCursor"?: string;
+    "requests"?: Array<CommunityJoinRequest>;
 };
 /** Returned by GET /chat/communities/{community_id}/members. */
 export type CommunityMembersPage = {
@@ -312,29 +418,45 @@ export type CommunityMembersPage = {
     "members"?: Array<ListCommunityMembersResponse>;
     "nextCursor"?: string;
 };
-/** Returned by POST /chat/communities, PATCH /chat/communities/{community_id}. */
+/** Sent by POST /chat/communities/{community_id}/report. */
+export type CommunityReportRequest = {
+    "details"?: string;
+    "reason"?: "spam" | "harassment" | "violence" | "sexual_content" | "child_safety" | "false_information";
+};
+/** Returned by POST /chat/communities, PATCH /chat/communities/{community_id}, POST /studios/{studio_id}/apps/{app_id}/community, and 1 more. */
 export type CommunityResponse = {
+    /** AppID is the game the community is about, or null. */
+    "appId"?: string | null;
     "coverUrl"?: string;
     "iconUrl"?: string;
     "id"?: string;
+    /** IsOfficial is true for the community a game points at as its official one (apps.official_community_id). */
+    "isOfficial"?: boolean;
+    "joinPolicy"?: "open" | "invite_only";
     "name"?: string;
     "ownerUserId"?: string;
+    "visibility"?: "public" | "private";
 };
 /** Part of ListCommunityMembersResponse. */
 export type CommunityRoleSummary = {
     "color"?: string;
+    /** Icon is one of the role editor's icons, or null when the role has none. */
+    "icon"?: string | null;
     "id"?: string;
     "name"?: string;
 };
 /** Returned by GET /chat/communities/{community_id}/stats. */
 export type CommunityStatsResponse = {
-    "lastActiveAt"?: string;
+    "lastActiveAt"?: string | null;
     "messagesPerDay"?: number;
+    "previousMessagesPerDay"?: number;
     "reportsCount"?: number;
 };
 /** Sent by POST /studios/{studio_id}/apps/{app_id}/media/complete. */
 export type CompleteAppMediaRequest = {
     "mediaIDs"?: Array<string>;
+    /** Uploads lists the videos sent in parts. Each is assembled and then promoted with MediaIDs, whether or not its id is listed there too. */
+    "uploads"?: Array<CompletedUpload>;
     "videoThumbnails"?: Array<string>;
 };
 /** Sent by POST /chat/communities/{community_id}/images/complete. */
@@ -348,6 +470,12 @@ export type CompleteStudioImageRequest = {
 /** Sent by POST /users/me/images/complete. */
 export type CompleteUserImageRequest = {
     "imageId"?: string;
+};
+/** Part of CompleteAppMediaRequest. */
+export type CompletedUpload = {
+    "mediaId"?: string;
+    "parts"?: Array<UploadedPart>;
+    "uploadId"?: string;
 };
 /** Sent by POST /auth/confirm-forgot-password. */
 export type ConfirmForgotPasswordRequest = {
@@ -369,6 +497,38 @@ export type ConnectIDVerificationRequest = {
     "criteria"?: VerificationCriteria;
     "options"?: VerificationOptions;
     "subjectEmail"?: string;
+};
+export type ConsumeItemResponse = {
+    /** EventID is the journal entry of the consumption. */
+    "eventId"?: string;
+    "itemRef"?: string;
+    /** Remaining is the balance after the consumption. */
+    "remaining"?: number;
+    /** Revision is the revision of the game's inventory after the consumption, the value the inventory read answers for the same records. */
+    "revision"?: string;
+};
+/** Part of AccessInsights. */
+export type CountryAccess = {
+    "country"?: string;
+    "owners"?: number;
+    "purchased"?: number;
+};
+/** Part of MarkInsights, WishlistInsights. */
+export type CountryMarks = {
+    "count"?: number;
+    "country"?: string;
+};
+/** Part of PlayInsights. */
+export type CountryPlay = {
+    "country"?: string;
+    "players"?: number;
+};
+/** Part of ViewInsights. */
+export type CountryViews = {
+    /** Country is an ISO 3166-1 alpha-2 code, or "" for unknown. */
+    "country"?: string;
+    "signedIn"?: number;
+    "views"?: number;
 };
 /** Returned by POST /studios/{studio_id}/apps/{app_id}/media. */
 export type CreateAppMedia = {
@@ -444,7 +604,12 @@ export type CreateCommunityInviteRequest = {
 };
 /** Sent by POST /chat/communities. */
 export type CreateCommunityRequest = {
+    /** AppID is the published game the community is about, if any. */
+    "appId"?: string | null;
+    "joinPolicy"?: "open" | "invite_only";
     "name"?: string;
+    /** Visibility is required. JoinPolicy defaults to open for public and invite_only for private. */
+    "visibility": "public" | "private";
 };
 /** Returned by POST /studios/{studio_id}/apps/{app_id}/external-links, POST /studios/{studio_id}/external-links. */
 export type CreateExternalLinkRow = {
@@ -462,6 +627,8 @@ export type CreateExternalLinks = {
 /** Sent by POST /chat/communities/{community_id}/groups, PATCH /chat/communities/{community_id}/groups/{group_id}. */
 export type CreateGroupRequest = {
     "color"?: string;
+    /** Icon is the emoji shown beside the names of the group's members: a standard emoji's character, or the id of an emoji the editor owns. On update, leaving it out or sending null keeps the current one and "" removes it. */
+    "icon"?: string | null;
     "name"?: string;
 };
 /** Sent by POST /auth/handoff. */
@@ -486,6 +653,21 @@ export type CreateImageItemResponse = {
     "fileName"?: string;
     "id"?: string;
     "presignedUrl"?: string;
+};
+/** Sent by POST /studios/{studio_id}/apps/{app_id}/items. */
+export type CreateItemRequest = {
+    /** AssetRef is the item's image, at most 256 characters. It may be left empty. */
+    "assetRef"?: string;
+    /** Consumable defaults to false. It cannot be changed later. */
+    "consumable"?: boolean;
+    /** ConsumeAccess defaults to server. client needs a consumable item. */
+    "consumeAccess"?: "client" | "server";
+    /** DisplayName is the item's name, 1 to 128 characters. */
+    "displayName": string;
+    /** GrantAccess defaults to server. */
+    "grantAccess"?: "client" | "server";
+    /** Ref is game_item/ followed by lowercase letters, digits and underscores, at most 128 characters. Refs are unique across all games and cannot change. */
+    "ref": string;
 };
 /** Sent by POST /games/{game_id}/sessions. */
 export type CreateRequest = {
@@ -524,6 +706,8 @@ export type CreateRewardRequest = {
 /** Sent by POST /permissions/{resource_id}/roles. */
 export type CreateRoleRequest = {
     "color"?: string;
+    /** Icon is one of the role editor's icons (listed in docs/features/permissions.md), or null or "" for none. */
+    "icon"?: string | null;
     "name"?: string;
     "permissions"?: Array<Permission>;
 };
@@ -591,6 +775,8 @@ export type CreateVideoMedia = {
     "contentType"?: string;
     "displayOrder"?: number;
     "fileExt"?: string;
+    /** FileSize in bytes asks for a multipart upload. Without it the video gets one presigned PUT, as before. */
+    "fileSize"?: number;
     "id"?: string;
     "thumbnailContentType"?: string;
     "thumbnailFileExt"?: string;
@@ -621,23 +807,62 @@ export type CustomAgeVerificationRequest = {
     "scenarioId"?: string;
     "subject"?: VerificationSubject;
 };
-/** Returned by GET /chat/me, POST /chat/me/{user_id}. */
+/** Part of MessageEvent, MessageResponse. */
+export type CustomEmoji = {
+    /** ID is the platform emoji's id, the one its <:name:id> token writes. */
+    "id": string;
+    /** ImageURL is where the emoji's image is drawn from. */
+    "imageUrl": string;
+    "name": string;
+};
+/** Returned by POST /chat/me/{user_id}. */
 export type DM = {
     "channelId"?: string;
     "friend"?: DMMember;
     "readOnly"?: boolean;
 };
-/** Part of DM. */
+/** Returned by GET /chat/me. */
+export type DMListing = {
+    "channelId"?: string;
+    "friend"?: DMMember;
+    /** HasUnread is whether the newest visible message is past the caller's read marker. */
+    "hasUnread"?: boolean;
+    /** LastMessageAt is when the newest visible message was sent; null before the first one. */
+    "lastMessageAt"?: string | null;
+    "readOnly"?: boolean;
+};
+/** Part of DM, DMListing. */
 export type DMMember = {
     "id"?: string;
     "leftAt"?: string;
     "user"?: Summary;
+};
+/** Part of MarkInsights, WishlistInsights. */
+export type DailyCount = {
+    "count"?: number;
+    /** Day is a UTC calendar date. */
+    "day"?: string;
+};
+/** Part of ViewInsights. */
+export type DailyViews = {
+    "day"?: string;
+    "signedIn"?: number;
+    /** UniqueViewers is the distinct signed-in players that day. */
+    "uniqueViewers"?: number;
+    "views"?: number;
 };
 /** Returned by GET /permissions/definitions. */
 export type Definition = {
     "description"?: string;
     "permission"?: Permission;
     "scope"?: "community" | "studio" | "app";
+};
+export type DemoTemplateErrorResponse = {
+    "code"?: ErrorCode;
+    "message"?: string;
+    "reason"?: ErrorReason;
+    "requestId"?: string;
+    "status"?: number;
 };
 /** Returned by GET /studios. */
 export type DeveloperStudioResponse = {
@@ -672,10 +897,33 @@ export type EmailNotifications = {
     "security_alerts"?: boolean;
     "weekly_active_summary"?: boolean;
 };
+/** Part of CommunityGroupSummary, GroupResponse, Pack, and 2 more. */
+export type Emoji = {
+    "id"?: string | null;
+    "imageUrl"?: string | null;
+    "name"?: string;
+};
+/** Part of RunResult. */
+export type EngineSnapshot = {
+    "adapter"?: string;
+    "category"?: string;
+    "confidence"?: number;
+    "matchedIndicators"?: Array<string>;
+    "mode"?: string;
+    "name"?: string;
+    "rationale"?: string;
+    "severity"?: string;
+    "signalSummary"?: string;
+    "version"?: string;
+};
 /** Part of AccountEntitlementsResponse. */
 export type EntitlementResponse = {
     "code"?: string;
+    /** FounderNumber is the account's "Founder No.", given in the order accounts became founders. Only the founder entitlement carries it. */
+    "founderNumber"?: number;
     "kind"?: string;
+    /** Source is haiven for what Haiven gave the player, and game for an item a game defined or lists for access. A game may grant and spend only its own game records, by the rights its studio set. */
+    "source"?: "haiven" | "game";
     "state"?: string;
     "validFrom"?: string;
     "validTo"?: string;
@@ -686,17 +934,23 @@ export type EntityInfo = {
     "backgroundImageUrl"?: string;
     "createdAt"?: string;
     "id"?: string;
+    /** IsOfficial marks a game's official community, so an invite to an impostor can't pass for one. Studios never set it. */
+    "isOfficial"?: boolean;
     "memberCount"?: number;
     "name"?: string;
     "profileImageUrl"?: string;
 };
-/** Part of IntegrationResponse, IntegrationSetupResponse, RegisterAppIntegrationRequest. */
+/** Part of InstallRequest, InstalledIntegration, IntegrationResponse, and 2 more. */
 export type Environment = "sandbox" | "staging" | "production";
 /** A stable snake_case error discriminator. Clients switch on it and never parse the human-readable message beside it. The listed values are the vocabulary registered for the REST surface at generation time; other surfaces publish a different partition. The set is open: the server may register a new code at any time, so a client must accept, preserve and forward a value it does not recognise rather than discard the value or reject the response. The values are published under x-extensible-enum rather than enum for that reason — a generator that does not understand the extension emits a plain string, which stays open, whereas enum yields a sealed type that breaks on a code minted after the client shipped. */
 export type ErrorCode = string;
+/** Part of DemoTemplateErrorResponse. */
+export type ErrorReason = "idempotency_conflict" | "template_environment_mismatch" | "template_not_found" | "template_release_unavailable" | "template_digest_mismatch" | "template_already_installed" | "template_release_older" | "template_not_in_release";
 export type ErrorResponse = {
     "code"?: ErrorCode;
     "message"?: string;
+    /** Reason says which of the code's causes this response had. Only invalid_handoff_request sets it, and it is absent otherwise. Branch on code; use reason to name the fix, and accept a value you do not know. */
+    "reason"?: string;
     "requestId"?: string;
     "status"?: number;
 };
@@ -726,7 +980,8 @@ export type EventsResponse = {
 export type ExchangeHandoffResponse = {
     "access_token"?: string;
     "chat"?: GameChatBootstrap;
-    "expires_in"?: number;
+    /** ExpiresIn is the seconds left on the returned bearer. It is set for a web token and null for a game credential, which is durable and has no fixed expiry. Clients must accept both. */
+    "expires_in"?: number | null;
     "token_type"?: string;
 };
 /** Part of StoreApp. */
@@ -759,6 +1014,8 @@ export type FeaturedApp = {
     /** PublishedAt is when the app first went live on Haiven. */
     "publishedAt"?: string;
     "releaseDate"?: string;
+    /** ReleaseKind says what ReleaseDate means: tba and coming_soon have no date, year and month are estimates dated the first of their period, and day is the launch date. Only a day that has passed means the game is out. */
+    "releaseKind"?: "tba" | "coming_soon" | "year" | "month" | "day";
     "shortDescription"?: string;
     "tags"?: Array<Tag>;
 };
@@ -771,13 +1028,24 @@ export type FederatedResultRequest = {
 };
 /** Returned by POST /auth/sso/result. */
 export type FederatedResultResponse = {
+    /** AccessToken and RefreshToken are set for a signed_in outcome. */
+    "accessToken"?: string;
     /** ContinuationToken carries a signup or link_required outcome to its next request, which redeems it once. */
     "continuationToken"?: string;
     "email"?: string;
-    /** Outcome says what the client does next. - signed_in: the callback signed the player in and set the refresh cookie. - signup: a new player, who finishes with POST /auth/signup. - link_required: the email belongs to a password account. POST /auth/login with that account's password links the provider and signs in. */
+    /** Outcome says what the client does next. - signed_in: the player is signed in. AccessToken and RefreshToken are set, and the refresh cookie with them, as POST /auth/login does. - signup: a new player, who finishes with POST /auth/signup. - link_required: the email belongs to a password account. POST /auth/login with that account's password links the provider and signs in. */
     "outcome"?: "signed_in" | "signup" | "link_required";
     /** Provider and Email are the provider's and the email it gave, for a signup or link_required outcome. */
     "provider"?: "google" | "apple";
+    "refreshToken"?: string;
+};
+export type FeedbackRequest = {
+    "label"?: string;
+};
+export type FeedbackResult = {
+    "label"?: string;
+    "runId"?: string;
+    "saved"?: boolean;
 };
 /** Part of UserFeedbackRequest. */
 export type FeedbackScreenshot = {
@@ -792,6 +1060,21 @@ export type FetchMessagesResponse = {
 };
 /** Sent by POST /auth/forgot-password. */
 export type ForgotPasswordRequest = {
+    "username"?: string;
+};
+/** Returned by GET /users/me/friends. */
+export type FriendListing = {
+    "avatarFrame"?: string;
+    "createdAt"?: string;
+    "displayName"?: string;
+    "favorite"?: boolean;
+    "friendId"?: string;
+    "id"?: string;
+    /** LastSeenAt is when the friend last appeared to go offline. It is null while they show as online, away or busy, when their presence can't be read, and for anyone who hasn't gone offline since it started being kept. */
+    "lastSeenAt"?: string | null;
+    "presence"?: PresenceMessage;
+    "profileImageUrl"?: string;
+    "sortOrder"?: number;
     "username"?: string;
 };
 /** Sent by PATCH /users/me/friends/{relationship_id}/settings. */
@@ -837,13 +1120,13 @@ export type GameChatChannel = {
 /** Part of GameCredentialsResponse. */
 export type GameCredentialResponse = {
     "credentialId"?: string;
-    "expiresAt"?: string;
-    /** GameID is the game's public App ID. */
-    "gameId"?: number;
+    "expiresAt"?: string | null;
     "gameTitle"?: string;
     "integrationId"?: string;
     "issuedAt"?: string;
     "revokedAt"?: string | null;
+    /** SignedOutAt is when the account logged out of its games, for a credential issued before then: the game is signed out, not live. */
+    "signedOutAt"?: string | null;
 };
 /** Returned by GET /users/me/game-credentials. */
 export type GameCredentialsResponse = {
@@ -854,16 +1137,34 @@ export type GenerateOTPResponse = {
     "expiresAt"?: string;
     "otp"?: string;
 };
+/** Part of InstallResponse, InstalledTemplateResponse, SyncResponse. */
+export type GeneratedSettings = {
+    "missing"?: Array<string>;
+    "path"?: string;
+    "schemaVersion"?: number;
+    "values"?: Record<string, unknown>;
+};
 /** Returned by GET /studios/{studio_id}/apps/{app_id}/builds/{build_id}. */
 export type GetBuildPlatformsByIDResponse = {
     "build"?: Build;
     "platforms"?: Array<BuildPlatformResponse>;
+};
+export type GrantItemResponse = {
+    /** EventID names the grant: the journal entry of a consumable, the grant of a durable item, or the request itself when the player already held it. */
+    "eventId"?: string;
+    "itemRef"?: string;
+    /** Quantity is the balance after the grant, or 1 for a durable item. */
+    "quantity"?: number;
+    /** Revision is the revision of the game's inventory after the grant, the value the inventory read answers for the same records. */
+    "revision"?: string;
 };
 /** Returned by GET /chat/communities/{community_id}/groups, POST /chat/communities/{community_id}/groups, PATCH /chat/communities/{community_id}/groups/{group_id}. */
 export type GroupResponse = {
     "color"?: string;
     "communityId"?: string;
     "createdAt"?: string;
+    /** Icon is the group's emoji, or null when the group has none. */
+    "icon"?: Emoji | null;
     "id"?: string;
     "name"?: string;
     "updatedAt"?: string;
@@ -872,7 +1173,8 @@ export type GroupResponse = {
 export type HandoffCredential = {
     "accessToken"?: string;
     "chat"?: GameChatBootstrap;
-    "expiresAt"?: string;
+    /** ExpiresAt is when the returned bearer expires. It is set for a web token and null for a game credential, which is durable and has no fixed expiry. Clients must accept both. */
+    "expiresAt"?: string | null;
     "tokenType"?: string;
 };
 /** Returned by GET /auth/handoff/config. */
@@ -910,13 +1212,71 @@ export type IngestAnalyticsResponse = {
     "duplicate"?: number;
     "rejected"?: Array<AnalyticsRejection>;
 };
+export type InstallRequest = {
+    "appName"?: string;
+    "environment"?: Environment;
+    "manifestDigest"?: string;
+    "sdkRelease"?: string;
+};
+export type InstallResponse = {
+    "app"?: InstalledApp;
+    "community"?: InstalledCommunity;
+    "integration"?: InstalledIntegration;
+    "rewards"?: Array<InstalledReward>;
+    "settings"?: GeneratedSettings;
+    "template"?: InstalledTemplate;
+};
+/** Part of InstallResponse, InstalledTemplateResponse. */
+export type InstalledApp = {
+    "id"?: string;
+    "name"?: string;
+    "status"?: string;
+};
+/** Part of InstallResponse, InstalledTemplateResponse. */
+export type InstalledCommunity = {
+    "channelId"?: string;
+    "id"?: string;
+};
+/** Part of InstallResponse, InstalledTemplateResponse. */
+export type InstalledIntegration = {
+    "displayName"?: string;
+    "environment"?: Environment;
+    "id"?: string;
+    "loginConfigured"?: boolean;
+    "redirectUris"?: Array<string>;
+};
+/** Part of InstallResponse, InstalledTemplateResponse. */
+export type InstalledReward = {
+    "active"?: boolean;
+    "displayName"?: string;
+    "id"?: string;
+    "rewardRef"?: string;
+};
+/** Part of InstallResponse, InstalledTemplateResponse, SyncResponse. */
+export type InstalledTemplate = {
+    "id"?: string;
+    "manifestDigest"?: string;
+    "sdkRelease"?: string;
+};
+/** Returned by GET /studios/{studio_id}/apps/{app_id}/demo-template. */
+export type InstalledTemplateResponse = {
+    "app"?: InstalledApp;
+    "community"?: InstalledCommunity;
+    "installedAt"?: string;
+    "integration"?: InstalledIntegration;
+    "pinnedRelease"?: string;
+    "rewards"?: Array<InstalledReward>;
+    "settings"?: GeneratedSettings;
+    "syncedAt"?: string;
+    "template"?: InstalledTemplate;
+};
 /** Returned by GET /studios/{studio_id}/apps/{app_id}/integrations/{integration_id}/health. */
 export type IntegrationHealthResponse = {
-    /** SDKs is one entry per platform, SDK and SDK version seen in the retained events, most recently seen first. */
+    /** SDKs is one entry per platform, SDK and SDK version seen in the retained events or game connections, most recently seen first. */
     "sdks"?: Array<SDKHealthResponse>;
     "serverKeys"?: Array<ServerKeyUseResponse>;
 };
-/** Returned by POST /studios/{studio_id}/apps/{app_id}/integrations, PUT /studios/{studio_id}/apps/{app_id}/integrations/{integration_id}/redirect-uris. Part of IntegrationsResponse. */
+/** Returned by POST /studios/{studio_id}/apps/{app_id}/integrations, PUT /studios/{studio_id}/apps/{app_id}/integrations/{integration_id}/redirect-uris, PUT /studios/{studio_id}/apps/{app_id}/integrations/{integration_id}/web-origins. Part of IntegrationsResponse. */
 export type IntegrationResponse = {
     "appId"?: string;
     "createdAt"?: string;
@@ -925,8 +1285,12 @@ export type IntegrationResponse = {
     "id"?: string;
     /** LoginConfigured is true when players can sign in through this integration: the operator configured the login handoff for the id, or the studio set redirect URIs for an integration of this deployment's environment. */
     "loginConfigured"?: boolean;
+    /** OperatorManaged is true when GAME_AUTH_INTEGRATIONS names the id. A studio cannot replace that id's redirect URIs or web origins. */
+    "operatorManaged"?: boolean;
     /** RedirectURIs are the redirect URIs the studio lets the login handoff complete to. Operator config for the id, when there is any, is not listed. */
     "redirectUris"?: Array<string>;
+    /** WebOrigins are the browser origins that may open this integration's WebSocket. Operator config for the id, when there is any, is not listed. Empty, never null. */
+    "webOrigins"?: Array<string>;
 };
 /** Returned by GET /studios/{studio_id}/apps/{app_id}/integrations/{integration_id}/setup. */
 export type IntegrationSetupResponse = {
@@ -952,6 +1316,27 @@ export type Interests = {
     "influence"?: boolean;
     "play"?: boolean;
 };
+/** Part of InventoryResponse. */
+export type InventoryItemResponse = {
+    /** Consumable is whether quantity is a balance the game spends. A durable item has quantity 1. */
+    "consumable"?: boolean;
+    /** ConsumeAccess is who may spend a consumable: the game client, or only the game server. Only a game credential gets it, on a consumable; the SDK spends a consumable offline only when its snapshot says client. */
+    "consumeAccess"?: "client" | "server";
+    /** Kind is the item's kind, such as avatar_frame or game_item. Only a web bearer gets it. */
+    "kind"?: string;
+    "quantity"?: number;
+    "ref"?: string;
+    /** Source is haiven for what Haiven gave the player, and game for an item a game defined or lists for access. A game may grant and spend only its own game items, by the rights its studio set. */
+    "source"?: "haiven" | "game";
+};
+/** Returned by GET /users/me/inventory. */
+export type InventoryResponse = {
+    "items"?: Array<InventoryItemResponse>;
+    /** Revision names the records of a game's answer and is also its ETag. A game compares it only for equality. A web bearer does not get it. */
+    "revision"?: string;
+    /** Snapshot is the signed offline copy of a game's answer, a JWS with typ haiven-offline+jwt. It is left out while the deployment's offline inventory snapshot is off, and for a web bearer. */
+    "snapshot"?: string;
+};
 /** Sent by POST /games/{game_id}/sessions/{session_id}/invites. */
 export type InviteRequest = {
     "userId"?: string;
@@ -962,8 +1347,9 @@ export type InviteResponse = {
     "code"?: string;
     "community"?: EntityInfo;
     "createdAt"?: string;
-    "createdBy"?: UserInfo;
+    "createdBy"?: UserInfo | null;
     "expiresAt"?: string;
+    "issuedByPlatform"?: boolean;
     "studio"?: EntityInfo;
     "target"?: UserInfo;
     "useCount"?: number;
@@ -990,6 +1376,33 @@ export type IssuedServerKeyResponse = {
     "revokedAt"?: string | null;
     "revokedBy"?: ActorResponse | null;
 };
+export type ItemQuantityRequest = {
+    /** Quantity is how many to grant or spend, 1 to 1000000. A grant of a durable item takes 1. */
+    "quantity": number;
+};
+/** Returned by POST /studios/{studio_id}/apps/{app_id}/items, PATCH /studios/{studio_id}/apps/{app_id}/items/{item_id}. Part of ItemsResponse. */
+export type ItemResponse = {
+    /** AssetRef is the item's image; empty when none was set. */
+    "assetRef"?: string;
+    /** Consumable is whether the item has a balance the game spends. It never changes. */
+    "consumable"?: boolean;
+    /** ConsumeAccess is who may spend the item: the game client, or only the game server. Only a consumable item can be client. */
+    "consumeAccess"?: "client" | "server";
+    "createdAt"?: string;
+    "displayName"?: string;
+    /** GrantAccess is who may grant the item: the game client, or only the game server. */
+    "grantAccess"?: "client" | "server";
+    "id"?: string;
+    /** Kind is game_item for every item a studio defines. */
+    "kind"?: string;
+    /** Ref is the identifier the game grants and spends the item by. It never changes. */
+    "ref"?: string;
+    "updatedAt"?: string;
+};
+/** Returned by GET /studios/{studio_id}/apps/{app_id}/items. */
+export type ItemsResponse = {
+    "items"?: Array<ItemResponse>;
+};
 /** Sent by POST /games/{game_id}/sessions/{session_id}/members. */
 export type JoinRequest = {
     "admissionId"?: string;
@@ -1013,31 +1426,10 @@ export type JurisdictionAppealRequest = {
     "claimedJurisdiction"?: string;
     "options"?: VerificationOptions;
 };
-/** Returned by GET /studios/{studio_id}/apps. */
-export type ListAppsByStudioRow = {
-    "autoPublish"?: boolean;
-    "createdAt"?: string;
-    "id"?: string;
-    "isEarlyAccess"?: boolean;
-    "longDescription"?: string;
-    "name"?: string;
-    "publicId"?: number;
-    "publishedAt"?: string;
-    "publishers"?: Array<string>;
-    "releaseDate"?: string;
-    "sdkEnabled"?: boolean;
-    "shortDescription"?: string;
-    "status"?: string;
-    "steamId"?: number;
-    "updatedAt"?: string;
-};
-/** Returned by GET /chat/communities/{community_id}/channels. */
-export type ListCommunityChannelsRow = {
-    "category"?: string;
-    "channelType"?: string;
-    "id"?: string;
-    "name"?: string;
-    "position"?: number;
+/** Returned by GET /public/offline/keys. */
+export type KeysResponse = {
+    /** KeySet is a JWS signed by a Haiven root key over the public signing keys, or null when both offline snapshots are off. */
+    "keySet"?: string | null;
 };
 /** Part of CommunityMembersPage. */
 export type ListCommunityMembersResponse = {
@@ -1056,6 +1448,10 @@ export type ListExternalLinks = {
     "label"?: string;
     "link"?: string;
     "linkType"?: string;
+};
+/** Returned by GET /users/me/emoji. */
+export type ListResponse = {
+    "packs"?: Array<Pack>;
 };
 /** Returned by GET /users/me/sessions. */
 export type ListSessionsResponse = {
@@ -1111,6 +1507,18 @@ export type LoginSetupResponse = {
     /** InstructionsIDs are the login instructions a game may name, sorted. */
     "instructionsIds"?: Array<string>;
 };
+/** Part of MarkInsights, WishlistInsights. */
+export type MarkCounts = {
+    "count"?: number;
+};
+/** Part of AppInsights. */
+export type MarkInsights = {
+    /** ByCountry lists each country with at least 10 of Total, "" when unknown, most first; OtherCountries sums the rest. */
+    "byCountry"?: Array<CountryMarks>;
+    "daily"?: Array<DailyCount>;
+    "otherCountries"?: MarkCounts;
+    "total"?: number;
+};
 /** Sent by PATCH /studios/{studio_id}/apps/{app_id}/media/order. */
 export type MediaOrderUpdate = {
     "displayOrder"?: number;
@@ -1124,6 +1532,8 @@ export type MessageEvent = {
     "clientMessageId"?: string;
     "content"?: string;
     "createdAt"?: string;
+    /** CustomEmoji is the platform emoji Content writes as <:name:id>. */
+    "customEmoji"?: Array<CustomEmoji>;
     "id"?: string;
     "parentMessageId"?: string;
     "updatedAt"?: string;
@@ -1131,7 +1541,7 @@ export type MessageEvent = {
 /** Sent by POST /chat/messages/{message_id}/report. */
 export type MessageReportRequest = {
     "details"?: string;
-    "reason"?: "spam" | "harassment" | "violence" | "sexual_content";
+    "reason"?: "spam" | "harassment" | "violence" | "sexual_content" | "child_safety" | "false_information";
 };
 /** Part of FetchMessagesResponse. */
 export type MessageResponse = {
@@ -1140,9 +1550,13 @@ export type MessageResponse = {
     "channelId"?: string;
     "content"?: string;
     "createdAt"?: string;
+    /** CustomEmoji is the platform emoji Content writes as <:name:id>. A token whose id is not here names an emoji that no longer exists. */
+    "customEmoji"?: Array<CustomEmoji>;
     "id"?: string;
     "lastReplyTime"?: unknown;
     "parentMessageId"?: string;
+    /** Reactions is each emoji on the message as the reader sees it. */
+    "reactions"?: Array<Reaction>;
     "replyCount"?: number;
     "updatedAt"?: string;
     "userReplyIds"?: Array<string>;
@@ -1193,10 +1607,20 @@ export type NotificationsSettings = {
     "email_notifications"?: EmailNotifications;
     "push_notifications"?: PushNotifications;
 };
+/** Sent by POST /studios/{studio_id}/apps/{app_id}/community. */
+export type OfficialCommunityRequest = {
+    "name"?: string;
+};
 /** Returned by GET /notifications. */
 export type OnLoadResponse = {
     "notifications"?: Array<Notification>;
     "unread"?: Array<Notification>;
+};
+/** Part of ListResponse. */
+export type Pack = {
+    "emoji"?: Array<Emoji>;
+    "id"?: string;
+    "name"?: string;
 };
 /** Returned by POST /users/me/age-gate/parent-link/cancel. */
 export type ParentLinkCancelResponse = {
@@ -1217,7 +1641,7 @@ export type ParentLinkStatus = {
     "status"?: string;
 };
 /** Part of CreateRoleRequest, Definition, UpdateRoleRequest. */
-export type Permission = "community.edit" | "community.manage_roles" | "community.manage_groups" | "community.manage_members" | "community.manage_channels" | "community.invite_members" | "community.manage_messages" | "community.view_insights" | "channel.send_message" | "studio.edit" | "studio.manage_app" | "studio.manage_roles" | "studio.manage_members" | "studio.invite_members" | "app.edit" | "app.upload_build" | "app.view_sdk" | "app.manage_integrations" | "app.manage_server_keys" | "app.manage_rewards" | "app.manage_roles";
+export type Permission = "community.edit" | "community.manage_roles" | "community.manage_groups" | "community.manage_members" | "community.manage_channels" | "community.invite_members" | "community.manage_messages" | "community.view_insights" | "channel.send_message" | "studio.edit" | "studio.manage_app" | "studio.manage_roles" | "studio.manage_members" | "studio.invite_members" | "app.edit" | "app.upload_build" | "app.view_sdk" | "app.manage_integrations" | "app.manage_server_keys" | "app.manage_rewards" | "app.manage_items" | "app.manage_roles";
 /** Returned by GET /studios/{studio_id}/apps/{app_id}/requirements, POST /studios/{studio_id}/apps/{app_id}/requirements, PATCH /studios/{studio_id}/apps/{app_id}/requirements. */
 export type PlatformRequirement = {
     "appId"?: string;
@@ -1233,6 +1657,23 @@ export type PlatformRequirement = {
     "storage"?: string;
     "updatedAt"?: string;
 };
+/** Part of PlayInsights. */
+export type PlayCounts = {
+    "players"?: number;
+};
+/** Part of AppInsights. */
+export type PlayInsights = {
+    "activePlayers7d"?: number;
+    /** ByCountry lists each country with at least 10 Players, "" when unknown, most players first; OtherCountries sums the rest. Playtime is not split by country. */
+    "byCountry"?: Array<CountryPlay>;
+    "launches"?: number;
+    "otherCountries"?: PlayCounts;
+    /** Players is distinct signed-in players with a launch, session or playtime event in the window; ActivePlayers7d the same over the last seven days, or the window when it is shorter. */
+    "players"?: number;
+    /** PlaytimeSeconds sums the playtime events, which is telemetry, never authoritative playtime. */
+    "playtimeSeconds"?: number;
+    "sessions"?: number;
+};
 /** Part of RewardEligibilityResponse. */
 export type PlayerStatus = {
     /** Code names the status. It is an open vocabulary: the server sends only the codes listed here, and a client keeps, logs and forwards a code it does not know. */
@@ -1244,7 +1685,7 @@ export type PlayerStatus = {
 };
 /** Part of UserSettingsData. */
 export type PreferenceSettings = {};
-/** Returned by GET /users/me/presence. Part of ListCommunityMembersResponse, PublicUserProfileResponse, UserRelationship. */
+/** Returned by GET /users/me/presence. Part of FriendListing, ListCommunityMembersResponse, PublicUserProfileResponse, and 1 more. */
 export type PresenceMessage = {
     "availability"?: Availability;
     "status"?: Status;
@@ -1279,10 +1720,22 @@ export type ProfileStudio = {
 };
 /** Returned by GET /chat/communities/discovery. */
 export type PublicCommunitiesListResponse = {
+    /** ActiveNowCount is how many members are online, away or busy right now; invisible ones are left out. */
+    "activeNowCount"?: number;
+    /** AppID is the game the community is about, or null. */
+    "appId"?: string | null;
     "coverUrl"?: string;
     "createdAt"?: string;
     "iconUrl"?: string;
     "id"?: string;
+    /** IsOfficial is true for the community a game points at as its official one (apps.official_community_id). */
+    "isOfficial"?: boolean;
+    /** JoinPolicy is invite_only for a community that can be neither joined nor previewed from here. */
+    "joinPolicy"?: "open" | "invite_only";
+    /** JoinRequested is true once the caller has asked to join, until they may ask again. */
+    "joinRequested"?: boolean;
+    /** LastActiveAt is when a public channel last had a visible message; null if none has. */
+    "lastActiveAt"?: string | null;
     "memberCount"?: number;
     "name"?: string;
 };
@@ -1293,6 +1746,7 @@ export type PublicStudioApp = {
     "longDescription"?: string;
     "name"?: string;
     "releaseDate"?: string;
+    "releaseKind"?: "tba" | "coming_soon" | "year" | "month" | "day";
     "shortDescription"?: string;
     "squareImageUrl"?: string;
     "tags"?: Array<PublicStudioAppTag>;
@@ -1339,6 +1793,20 @@ export type PushNotifications = {
     "mentions"?: boolean;
     "messages"?: boolean;
 };
+/** Part of MessageResponse. */
+export type Reaction = {
+    "count"?: number;
+    "emoji"?: Emoji;
+    /** Me is whether the reader reacted with this emoji. */
+    "me"?: boolean;
+    /** Users is the first people to react with this emoji, oldest first, at most ten. */
+    "users"?: Array<Reactor>;
+};
+/** Part of Reaction. */
+export type Reactor = {
+    "displayName"?: string;
+    "id"?: string;
+};
 /** Returned by GET /studios/{studio_id}/referrals, GET /users/me/referrals. */
 export type ReferralResponse = {
     "code"?: string;
@@ -1359,10 +1827,21 @@ export type RejectReason = "invalid_event_id" | "unknown_type" | "invalid_occurr
 export type RemovedFriend = {
     "friendId"?: string;
 };
+/** Sent by POST /studios/{studio_id}/apps/{app_id}/media/parts. */
+export type RenewAppMediaPartsRequest = {
+    "mediaId"?: string;
+    "partNumbers"?: Array<number>;
+    "uploadId"?: string;
+};
+/** Returned by POST /studios/{studio_id}/apps/{app_id}/media/parts. */
+export type RenewAppMediaPartsResponse = {
+    /** PartURLs has one URL per requested part number, in the same order. */
+    "partUrls"?: Array<string>;
+};
 /** Sent by POST /users/me/report. */
 export type ReportRequest = {
     "details"?: string;
-    "reason"?: "spam" | "harassment" | "violence" | "sexual_content";
+    "reason"?: "spam" | "harassment" | "violence" | "sexual_content" | "child_safety" | "false_information";
     "reportedId"?: string;
 };
 /** Sent by POST /sdk/telemetry/errors. */
@@ -1430,7 +1909,7 @@ export type RewardEligibilityResponse = {
     "basis"?: Basis;
     /** Eligible is true when the account holds an active Haiven subscription. */
     "eligible"?: boolean;
-    /** ProjectionVersion is the entitlement projection version this answer was read at, the same counter GET /users/me/entitlements returns. */
+    /** ProjectionVersion is the entitlement projection version this answer was read at, the same counter GET /users/me/entitlements returns. A game credential does not get it: it counts the whole account, so a game would learn of a purchase in another game. */
     "projectionVersion"?: number;
     /** Statuses are the recognitions the player holds that games may see, such as founder. Empty, never null, when there are none. A status does not make an account eligible. */
     "statuses"?: Array<PlayerStatus>;
@@ -1457,10 +1936,11 @@ export type RewardsResponse = {
 };
 /** Returned by GET /permissions/{resource_id}/roles, POST /permissions/{resource_id}/roles, PATCH /permissions/{resource_id}/roles/{role_id}. */
 export type Role = {
-    "appId"?: string;
-    "color"?: string;
-    "communityId"?: string;
+    "appId"?: string | null;
+    "color"?: string | null;
+    "communityId"?: string | null;
     "createdAt"?: string;
+    "icon"?: string | null;
     "id"?: string;
     "isSystem"?: boolean;
     "name"?: string;
@@ -1489,14 +1969,32 @@ export type RosterMember = {
     "state"?: string;
     "userId"?: string;
 };
+export type RunResult = {
+    "action"?: string;
+    "confidence"?: number;
+    "detailsAvailable"?: boolean;
+    "durationMs"?: number;
+    "engines"?: Array<EngineSnapshot>;
+    "errorCode"?: string;
+    "fusedSeverity"?: string;
+    "id"?: string;
+    "matchedRuleId"?: string;
+    "policySeverity"?: string;
+    "reasonCodes"?: Array<string>;
+    "reviewRequired"?: boolean;
+    "status"?: string;
+};
 /** Part of IntegrationHealthResponse. */
 export type SDKHealthResponse = {
     /** Events24h and Sessions24h count what Haiven received in the last 24 hours. */
     "events24h"?: number;
-    /** LastSeenAt is when Haiven last received an event from this build. */
+    /** LastConnectedAt is when a game session last authenticated over the realtime socket with this build, accurate to the minute; null when none did within the retention. */
+    "lastConnectedAt"?: string | null;
+    /** LastSeenAt is when Haiven last received an event from this build, or last recorded one of its game sessions authenticating over the realtime socket. */
     "lastSeenAt"?: string;
     /** LatestHealth is null when this build sent no sdk.health event. */
     "latestHealth"?: HealthReportResponse | null;
+    /** Platform, SDKName and SDKVersion are empty for a game connection whose auth frame did not declare them. Platform is also empty when the frame declared a value outside the analytics platforms, and SDKName and SDKVersion both are when it declared either over 64 characters. A bare token declares none. */
     "platform"?: string;
     "sdkName"?: string;
     "sdkVersion"?: string;
@@ -1617,18 +2115,30 @@ export type SetRedirectURIsRequest = {
     /** RedirectURIs are exact URIs, at most 10: HTTPS, or HTTP to localhost or 127.0.0.1 for a game's loopback callback. An empty list removes them all. */
     "redirectUris"?: Array<string>;
 };
+/** Sent by POST /users/me/presence/status. */
+export type SetStatusRequest = {
+    /** Emoji is a standard emoji's character or the id of an emoji the user owns. Empty for none. */
+    "emoji"?: string;
+    "expiresAt"?: string;
+    "text"?: string;
+};
 /** Sent by POST /users/me/sign-in-methods/password. */
 export type SetUpPasswordRequest = {
     /** Email is the account's own address, or a different one verified with validate-email and confirm first. It becomes the account's address. */
     "email"?: string;
     "password"?: string;
 };
+/** Sent by PUT /studios/{studio_id}/apps/{app_id}/integrations/{integration_id}/web-origins. */
+export type SetWebOriginsRequest = {
+    /** WebOrigins are exact origins, at most 10: HTTPS with a host, or HTTP to localhost or 127.0.0.1 with an optional port. No userinfo, path, query, fragment, or wildcard. An empty list removes them all. */
+    "webOrigins"?: Array<string>;
+};
 /** Part of StoreFront. */
 export type Shelf = {
     "apps"?: Array<StoreCard>;
     /** Description explains to a player why these games are on the shelf. */
     "description"?: string;
-    /** Key names what the shelf is: new_releases (newest first), early_access, or tag (the apps carrying TagID). The same list, paged, is GET /apps with sort=new and the matching filter. */
+    /** Key names what the shelf is: new_releases (released apps, newest first), early_access, or tag (the apps carrying TagID). The same list, paged, is GET /apps with sort=new and the matching filter. */
     "key"?: "new_releases" | "early_access" | "tag";
     "tagId"?: string;
     "title"?: string;
@@ -1664,6 +2174,8 @@ export type SignupRequest = {
     "eulaVersion"?: string;
     /** Jurisdiction is required by the age-assurance gate: k-ID takes an explicit jurisdiction on every age-gate call, so unlike date of birth it cannot be resolved server-side from anything the server already has. Expected as an ISO 3166-1 alpha-2 country code, optionally suffixed with an ISO 3166-2 region (e.g. "US-CA"). */
     "jurisdiction"?: string;
+    /** JurisdictionConfirmed answers a jurisdiction_mismatch: the player has confirmed the jurisdiction despite their IP's country. */
+    "jurisdictionConfirmed"?: boolean;
     "marketingOptIn"?: boolean;
     "password"?: string;
     "privacyPolicyVersion"?: string;
@@ -1686,9 +2198,10 @@ export type Standing = {
 export type StartFederatedLinkResponse = {
     "redirectUrl"?: string;
 };
-/** Returned by POST /users/me/presence/status. Sent by POST /users/me/presence/status. Part of PresenceMessage. */
+/** Returned by POST /users/me/presence/status. Part of PresenceMessage. */
 export type Status = {
-    "emoji"?: string;
+    /** Emoji is null when the status has none. */
+    "emoji"?: Emoji | null;
     "expiresAt"?: string;
     "text"?: string;
 };
@@ -1700,6 +2213,8 @@ export type StoreApp = {
     "art"?: string;
     /** Featured is whether the app is in the store's hero right now. */
     "featured"?: boolean;
+    /** Following is whether the caller follows the app for its news. */
+    "following"?: boolean;
     "id"?: string;
     "isEarlyAccess"?: boolean;
     "links"?: Array<ExternalLink>;
@@ -1710,13 +2225,17 @@ export type StoreApp = {
     "publishedAt"?: string;
     "publishers"?: Array<string>;
     "releaseDate"?: string;
+    /** ReleaseKind says what ReleaseDate means: tba and coming_soon have no date, year and month are estimates dated the first of their period, and day is the launch date. Only a day that has passed means the game is out. */
+    "releaseKind"?: "tba" | "coming_soon" | "year" | "month" | "day";
     "shortDescription"?: string;
     "steamId"?: number;
     "studio"?: StoreStudio;
     "systemRequirements"?: Record<string, SystemRequirements>;
     "tags"?: Array<Tag>;
-    /** Unlisted apps are not yet published. No list, shelf or search shows them, but anyone given the page's URL can open it. */
+    /** Unlisted apps are not yet published. No list, shelf or search shows them, and only operator-allowlisted drafts have a public page. */
     "unlisted"?: boolean;
+    /** Wishlisted is whether the app is on the caller's wishlist. */
+    "wishlisted"?: boolean;
 };
 /** Part of AppMedia. */
 export type StoreArtItem = {
@@ -1743,6 +2262,8 @@ export type StoreCard = {
     /** PublishedAt is when the app first went live on Haiven. */
     "publishedAt"?: string;
     "releaseDate"?: string;
+    /** ReleaseKind says what ReleaseDate means: tba and coming_soon have no date, year and month are estimates dated the first of their period, and day is the launch date. Only a day that has passed means the game is out. */
+    "releaseKind"?: "tba" | "coming_soon" | "year" | "month" | "day";
     "shortDescription"?: string;
     "tags"?: Array<Tag>;
 };
@@ -1772,6 +2293,33 @@ export type StudioAppHeader = {
     "totalReviews"?: number;
     "updatedAt"?: string;
     "version"?: string;
+};
+/** Returned by GET /studios/{studio_id}/apps. */
+export type StudioAppResponse = {
+    "autoPublish"?: boolean;
+    "createdAt"?: string;
+    "id"?: string;
+    "isEarlyAccess"?: boolean;
+    "longDescription"?: string;
+    "name"?: string;
+    "publicId"?: number;
+    "publishedAt"?: string;
+    "publishers"?: Array<string>;
+    "releaseDate"?: string;
+    "releaseKind"?: "tba" | "coming_soon" | "year" | "month" | "day";
+    "sdkEnabled"?: boolean;
+    "shortDescription"?: string;
+    "status"?: string;
+    "steamId"?: number;
+    "templateId"?: string | null;
+    "updatedAt"?: string;
+};
+/** Sent by POST /studios/{studio_id}/community. */
+export type StudioCommunityRequest = {
+    "joinPolicy"?: "open" | "invite_only";
+    "name"?: string;
+    /** Visibility is required. JoinPolicy defaults to open for public and invite_only for private. */
+    "visibility": "public" | "private";
 };
 /** Part of StudioProfileResponse. */
 export type StudioMemberResponse = {
@@ -1812,6 +2360,10 @@ export type StudioRoleSummary = {
     "id"?: string;
     "name"?: string;
 };
+export type SubmitRequest = {
+    "id"?: string;
+    "message"?: string;
+};
 /** Returned by GET /subscriptions/me. */
 export type SubscriptionState = {
     "accessUntil"?: string;
@@ -1819,13 +2371,35 @@ export type SubscriptionState = {
     "purchaseRevision"?: number;
     "status"?: string;
 };
-/** Part of CommunitiesListResponse, CommunityGroupMembersPage, DMMember, and 3 more. */
+/** Part of CommunitiesListResponse, CommunityGroupMembersPage, CommunityJoinRequest, and 4 more. */
 export type Summary = {
     "avatarFrame"?: string;
     "displayName"?: string;
     "id"?: string;
     "profileImageUrl"?: string;
     "username"?: string;
+};
+/** Part of SyncReport. */
+export type SyncItem = {
+    "kind"?: "redirect_uri" | "channel" | "reward";
+    "reason"?: "removed_by_studio" | "redirect_uri_limit" | "inactive";
+    "ref"?: string;
+};
+/** Part of SyncResponse. */
+export type SyncReport = {
+    "created"?: Array<SyncItem>;
+    "dropped"?: Array<SyncItem>;
+    "kept"?: Array<SyncItem>;
+    "skipped"?: Array<SyncItem>;
+};
+export type SyncRequest = {
+    "manifestDigest"?: string;
+    "sdkRelease"?: string;
+};
+export type SyncResponse = {
+    "report"?: SyncReport;
+    "settings"?: GeneratedSettings;
+    "template"?: InstalledTemplate;
 };
 /** Part of StoreApp. */
 export type SystemRequirements = {
@@ -1839,8 +2413,8 @@ export type Tag = {
 };
 /** Part of ReportTelemetryErrorRequest. */
 export type TelemetryAnnotation = {
-    "context"?: string;
-    "provenance"?: "user" | "agent";
+    "context": string;
+    "provenance": "user" | "agent";
 };
 /** Part of ReportTelemetryErrorRequest. */
 export type TelemetryError = {
@@ -1848,6 +2422,27 @@ export type TelemetryError = {
     "message"?: string;
     "operation"?: string;
     "type"?: string;
+};
+export type TemplateAppReviewErrorResponse = {
+    "code"?: ErrorCode;
+    "message"?: string;
+    "reason"?: "template_app_not_reviewable";
+    "requestId"?: string;
+    "status"?: number;
+};
+/** Returned by GET /studios/{studio_id}/demo-templates. */
+export type TemplateList = {
+    "sdkRelease"?: string;
+    "templates"?: Array<TemplateSummary>;
+};
+/** Part of TemplateList. */
+export type TemplateSummary = {
+    "appDefaultName"?: string;
+    "displayName"?: string;
+    "engine"?: string;
+    "id"?: string;
+    "installedAppId"?: string | null;
+    "manifestDigest"?: string;
 };
 /** Sent by POST /users/me/age-gate/verification/trusted-adult. */
 export type TrustedAdultVerificationRequest = {
@@ -1860,13 +2455,15 @@ export type UnreadCount = {
 };
 /** Sent by PATCH /studios/{studio_id}/apps/{app_id}. */
 export type UpdateAppRequest = {
-    /** AutoPublish takes the app live on its release date once it is approved. */
+    /** AutoPublish takes the app live on its release day once it is approved. It needs a day release; leaving the day kind clears it. */
     "autoPublish"?: boolean;
     "isEarlyAccess"?: boolean;
     "longDescription"?: string;
     "name"?: string;
     "publishers"?: Array<string>;
     "releaseDate"?: string;
+    /** ReleaseKind and ReleaseDate change together. tba and coming_soon carry no date; year and month are estimates and keep the first of their period, in UTC; day is the launch date. A date sent on its own is a day. */
+    "releaseKind"?: "tba" | "coming_soon" | "year" | "month" | "day";
     "shortDescription"?: string;
     "steamId"?: number;
 };
@@ -1879,6 +2476,7 @@ export type UpdateAppRow = {
     "publicId"?: number;
     "publishers"?: Array<string>;
     "releaseDate"?: string;
+    "releaseKind"?: string;
     "shortDescription"?: string;
     "status"?: string;
     "steamId"?: number;
@@ -1900,7 +2498,12 @@ export type UpdateChannelRow = {
 };
 /** Sent by PATCH /chat/communities/{community_id}. */
 export type UpdateCommunityRequest = {
+    /** AppID links a player's community to a published game, and null unlinks it. Leaving it out keeps the link. A studio's community, or any game's official community, is linked through the studio routes, never here. */
+    "appId"?: string | null;
+    "joinPolicy"?: "open" | "invite_only";
     "name"?: string;
+    /** Visibility and JoinPolicy can be changed by the owner alone. Private without a join policy makes the community invite only. */
+    "visibility"?: "public" | "private";
 };
 /** Returned by PATCH /studios/{studio_id}/apps/{app_id}/external-links, PATCH /studios/{studio_id}/external-links. */
 export type UpdateExternalLinkRow = {
@@ -1916,6 +2519,13 @@ export type UpdateExternalLinks = {
     "link"?: string;
     "type"?: "store" | " website" | " x" | " youtube" | " twitch" | " discord";
 };
+/** Sent by PATCH /studios/{studio_id}/apps/{app_id}/items/{item_id}. */
+export type UpdateItemRequest = {
+    "assetRef"?: string;
+    "consumeAccess"?: "client" | "server";
+    "displayName"?: string;
+    "grantAccess"?: "client" | "server";
+};
 /** Sent by PATCH /games/{game_id}/sessions/{session_id}. */
 export type UpdateRequest = {
     "locked"?: boolean | null;
@@ -1930,6 +2540,8 @@ export type UpdateRewardRequest = {
 /** Sent by PATCH /permissions/{resource_id}/roles/{role_id}. */
 export type UpdateRoleRequest = {
     "color"?: string;
+    /** Icon replaces the role's icon; "" removes it, and null or absent leaves it as it is. */
+    "icon"?: string | null;
     "name"?: string;
     "permissions"?: Array<Permission>;
 };
@@ -1974,7 +2586,12 @@ export type UpdateUserProfileResponse = {
 export type UpdateUserRequest = {
     "displayName"?: string;
 };
-/** Returned by GET /users/me/block, POST /users/me/block/{user_id}. */
+/** Part of CompletedUpload. */
+export type UploadedPart = {
+    "etag"?: string;
+    "partNumber"?: number;
+};
+/** Returned by POST /users/me/block/{user_id}. */
 export type UserBlock = {
     "blockedId"?: string;
     "blockerId"?: string;
@@ -1998,9 +2615,9 @@ export type UserFriendSetting = {
 /** Part of InviteResponse. */
 export type UserInfo = {
     "avatarFrame"?: string;
-    "displayName"?: string;
+    "displayName"?: string | null;
     "id"?: string;
-    "profileImageUrl"?: string;
+    "profileImageUrl"?: string | null;
     "username"?: string;
 };
 /** Returned by GET /users/me/profile. */
@@ -2021,7 +2638,7 @@ export type UserProfileResponse = {
     "updatedAt"?: string;
     "visibility"?: "public" | "friends" | "private";
 };
-/** Returned by GET /users/me/friends, POST /users/me/friends/requests/{user_id}, POST /users/me/friends/{relationship_id}/requests/accept. */
+/** Returned by POST /users/me/friends/requests/{user_id}, POST /users/me/friends/{relationship_id}/requests/accept. */
 export type UserRelationship = {
     "avatarFrame"?: string;
     "createdAt"?: string;
@@ -2078,6 +2695,8 @@ export type VideoItem = {
     "displayOrder"?: number;
     "fullPath"?: string;
     "id"?: string;
+    /** StreamURL is the HLS playlist, or null until packaging is done. The player falls back to FullPath. */
+    "streamUrl"?: string | null;
     "thumbnailID"?: string;
     "thumbnailPath"?: string;
     "videoTitle"?: string;
@@ -2089,11 +2708,31 @@ export type VideoItemResponse = {
     "displayOrder"?: number;
     "fileName"?: string;
     "id"?: string;
+    "partSize"?: number;
+    "partUrls"?: Array<string>;
     "presignedUrl"?: string;
     "thumbnailContentDisposition"?: string;
     "thumbnailContentType"?: string;
     "thumbnailID"?: string;
     "thumbnailPresignedUrl"?: string;
+    "uploadId"?: string;
+};
+/** Part of ViewInsights. */
+export type ViewCounts = {
+    "signedIn"?: number;
+    "views"?: number;
+};
+/** Part of AppInsights. */
+export type ViewInsights = {
+    /** ByCountry is the window's views by the viewer's country, most viewed first, for each country with at least 10 distinct signed-in viewers; OtherCountries sums the rest. A signed-in viewer's country is their jurisdiction; an anonymous viewer's is their IP address's, or "" when unknown. */
+    "byCountry"?: Array<CountryViews>;
+    "daily"?: Array<DailyViews>;
+    "otherCountries"?: ViewCounts;
+    /** SignedIn is the views by a signed-in player. */
+    "signedIn"?: number;
+    "total"?: number;
+    /** UniqueViewers is how many distinct signed-in players viewed the page in the window. It is not the sum of the days'. */
+    "uniqueViewers"?: number;
 };
 /** Returned by POST /hooks/{name}. */
 export type WebhookResponse = {
@@ -2103,6 +2742,15 @@ export type WebhookResponse = {
 /** Returned by POST /users/me/age-gate/widgets/age-gate, POST /users/me/age-gate/widgets/direct-notices, POST /users/me/age-gate/widgets/e2e. */
 export type WidgetURLResponse = {
     "url"?: string;
+};
+/** Part of AppInsights. */
+export type WishlistInsights = {
+    /** ByCountry lists each country with at least 10 of Total, "" when unknown, most first; OtherCountries sums the rest. */
+    "byCountry"?: Array<CountryMarks>;
+    "daily"?: Array<DailyCount>;
+    "otherCountries"?: MarkCounts;
+    "purchased"?: number;
+    "total"?: number;
 };
 /** The input of `getAgeGateRequirements` (GET /age-gate/requirements). */
 export type GetAgeGateRequirementsOperationInput = {
@@ -2118,8 +2766,13 @@ export type GetAnnouncementsOperationInput = {
     /** Posts to skip */
     offset?: number;
 };
-/** The input of `postAnnouncementsLastReadAnnouncementId` (POST /announcements/last-read/{announcement_id}). */
-export type PostAnnouncementsLastReadAnnouncementIdOperationInput = {
+/** The input of `getAnnouncementsAnnouncementId` (GET /announcements/{announcement_id}). */
+export type GetAnnouncementsAnnouncementIdOperationInput = {
+    /** Announcement ID */
+    announcementId: string;
+};
+/** The input of `postAnnouncementsAnnouncementIdRead` (POST /announcements/{announcement_id}/read). */
+export type PostAnnouncementsAnnouncementIdReadOperationInput = {
     /** Announcement ID */
     announcementId: string;
 };
@@ -2133,6 +2786,8 @@ export type GetAppsOperationInput = {
     platform?: string;
     /** Only early access apps, or only not */
     earlyAccess?: boolean;
+    /** Only games that are out, or only ones that are not */
+    released?: boolean;
     /** Order */
     sort?: "relevance" | "new" | "release" | "name";
     /** Page size (default 24, max 100) */
@@ -2145,12 +2800,39 @@ export type GetAppsAppIdOperationInput = {
     /** App ID */
     appId: string;
 };
+/** The input of `getAppsAppIdCommunities` (GET /apps/{app_id}/communities). */
+export type GetAppsAppIdCommunitiesOperationInput = {
+    /** App ID */
+    appId: string;
+    /** Max communities to return (default 20, max 100) */
+    limit?: number;
+};
+/** The input of `putAppsAppIdFollow` (PUT /apps/{app_id}/follow). */
+export type PutAppsAppIdFollowOperationInput = {
+    /** App ID */
+    appId: string;
+};
+/** The input of `deleteAppsAppIdFollow` (DELETE /apps/{app_id}/follow). */
+export type DeleteAppsAppIdFollowOperationInput = {
+    /** App ID */
+    appId: string;
+};
 /** The input of `postAppsAppIdReport` (POST /apps/{app_id}/report). */
 export type PostAppsAppIdReportOperationInput = {
     /** App ID */
     appId: string;
     /** New App Report */
     body: AppReportRequest;
+};
+/** The input of `putAppsAppIdWishlist` (PUT /apps/{app_id}/wishlist). */
+export type PutAppsAppIdWishlistOperationInput = {
+    /** App ID */
+    appId: string;
+};
+/** The input of `deleteAppsAppIdWishlist` (DELETE /apps/{app_id}/wishlist). */
+export type DeleteAppsAppIdWishlistOperationInput = {
+    /** App ID */
+    appId: string;
 };
 /** The input of `getAuthCallback` (GET /auth/callback). */
 export type GetAuthCallbackOperationInput = {
@@ -2266,6 +2948,10 @@ export type GetAuthSsoProviderOperationInput = {
     codeChallengeMethod: string;
     /** select_account to have the provider ask which account to use */
     prompt?: string;
+    /** mobile or desktop for the apps, whose callback returns through the HTTPS mobile completion page */
+    client?: "mobile" | "desktop";
+    /** desktop only: an opaque value of 1 to 128 characters from A-Z a-z 0-9 . _ ~ -, given back on the completion URL */
+    clientState?: string;
 };
 /** The input of `getCatalogOffers` (GET /catalog/offers). */
 export type GetCatalogOffersOperationInput = {
@@ -2303,6 +2989,8 @@ export type PostChatCommunitiesOperationInput = {
 };
 /** The input of `getChatCommunitiesDiscovery` (GET /chat/communities/discovery). */
 export type GetChatCommunitiesDiscoveryOperationInput = {
+    /** Keep only communities whose name contains this text, case-insensitively */
+    query?: string;
     /** Return communities before this community id */
     beforeCommunityId?: string;
     /** Max communities to return (default 20, max 100) */
@@ -2355,6 +3043,15 @@ export type PatchChatCommunitiesCommunityIdChannelsChannelIdOperationInput = {
     channelId: string;
     /** Channel to be updated */
     body: UpdateChannelRequest;
+};
+/** The input of `putChatCommunitiesCommunityIdChannelsChannelIdAudience` (PUT /chat/communities/{community_id}/channels/{channel_id}/audience). */
+export type PutChatCommunitiesCommunityIdChannelsChannelIdAudienceOperationInput = {
+    /** Community ID */
+    communityId: string;
+    /** Channel ID */
+    channelId: string;
+    /** Who can see the channel and who can post in it */
+    body: ChannelAudience;
 };
 /** The input of `getChatCommunitiesCommunityIdGroups` (GET /chat/communities/{community_id}/groups). */
 export type GetChatCommunitiesCommunityIdGroupsOperationInput = {
@@ -2451,6 +3148,34 @@ export type PostChatCommunitiesCommunityIdJoinOperationInput = {
     /** Community ID */
     communityId: string;
 };
+/** The input of `getChatCommunitiesCommunityIdJoinRequests` (GET /chat/communities/{community_id}/join-requests). */
+export type GetChatCommunitiesCommunityIdJoinRequestsOperationInput = {
+    /** Community ID */
+    communityId: string;
+    /** Cursor from a previous response's nextCursor */
+    afterRequestId?: string;
+    /** Page size, 1-100 (default 50) */
+    limit?: number;
+};
+/** The input of `postChatCommunitiesCommunityIdJoinRequests` (POST /chat/communities/{community_id}/join-requests). */
+export type PostChatCommunitiesCommunityIdJoinRequestsOperationInput = {
+    /** Community ID */
+    communityId: string;
+};
+/** The input of `postChatCommunitiesCommunityIdJoinRequestsRequestIdApprove` (POST /chat/communities/{community_id}/join-requests/{request_id}/approve). */
+export type PostChatCommunitiesCommunityIdJoinRequestsRequestIdApproveOperationInput = {
+    /** Community ID */
+    communityId: string;
+    /** Join request ID */
+    requestId: string;
+};
+/** The input of `postChatCommunitiesCommunityIdJoinRequestsRequestIdDeny` (POST /chat/communities/{community_id}/join-requests/{request_id}/deny). */
+export type PostChatCommunitiesCommunityIdJoinRequestsRequestIdDenyOperationInput = {
+    /** Community ID */
+    communityId: string;
+    /** Join request ID */
+    requestId: string;
+};
 /** The input of `getChatCommunitiesCommunityIdMembers` (GET /chat/communities/{community_id}/members). */
 export type GetChatCommunitiesCommunityIdMembersOperationInput = {
     /** Community ID */
@@ -2466,6 +3191,13 @@ export type DeleteChatCommunitiesCommunityIdMembersMemberIdOperationInput = {
     communityId: string;
     /** Member ID */
     memberId: string;
+};
+/** The input of `postChatCommunitiesCommunityIdReport` (POST /chat/communities/{community_id}/report). */
+export type PostChatCommunitiesCommunityIdReportOperationInput = {
+    /** Community ID */
+    communityId: string;
+    /** New Community Report */
+    body: CommunityReportRequest;
 };
 /** The input of `getChatCommunitiesCommunityIdStats` (GET /chat/communities/{community_id}/stats). */
 export type GetChatCommunitiesCommunityIdStatsOperationInput = {
@@ -2497,6 +3229,20 @@ export type DeleteChatMessagesMessageIdOperationInput = {
     /** Message ID */
     messageId: string;
 };
+/** The input of `putChatMessagesMessageIdReactionsEmoji` (PUT /chat/messages/{message_id}/reactions/{emoji}). */
+export type PutChatMessagesMessageIdReactionsEmojiOperationInput = {
+    /** Message ID */
+    messageId: string;
+    /** A standard emoji's character, URL-encoded, or the id of an emoji the caller owns */
+    emoji: string;
+};
+/** The input of `deleteChatMessagesMessageIdReactionsEmoji` (DELETE /chat/messages/{message_id}/reactions/{emoji}). */
+export type DeleteChatMessagesMessageIdReactionsEmojiOperationInput = {
+    /** Message ID */
+    messageId: string;
+    /** A standard emoji's character, URL-encoded, or an emoji's id */
+    emoji: string;
+};
 /** The input of `postChatMessagesMessageIdReport` (POST /chat/messages/{message_id}/report). */
 export type PostChatMessagesMessageIdReportOperationInput = {
     /** Message ID */
@@ -2504,72 +3250,51 @@ export type PostChatMessagesMessageIdReportOperationInput = {
     /** New Message Report */
     body: MessageReportRequest;
 };
-/** The input of `getGamesGameIdAccess` (GET /games/{game_id}/access). */
-export type GetGamesGameIdAccessOperationInput = {
-    /** App ID */
-    gameId: number;
-};
-/** The input of `getGamesGameIdSessions` (GET /games/{game_id}/sessions). */
-export type GetGamesGameIdSessionsOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `getGamesSessions` (GET /games/{game_id}/sessions). */
+export type GetGamesSessionsOperationInput = {
     /** Cursor from the previous page */
     cursor?: string;
     /** Page size, at most 50 */
     limit?: number;
 };
-/** The input of `postGamesGameIdSessions` (POST /games/{game_id}/sessions). */
-export type PostGamesGameIdSessionsOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `postGamesSessions` (POST /games/{game_id}/sessions). */
+export type PostGamesSessionsOperationInput = {
     /** Session to create */
     body: CreateRequest;
 };
-/** The input of `getGamesGameIdSessionsSessionId` (GET /games/{game_id}/sessions/{session_id}). */
-export type GetGamesGameIdSessionsSessionIdOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `getGamesSessionsSessionId` (GET /games/{game_id}/sessions/{session_id}). */
+export type GetGamesSessionsSessionIdOperationInput = {
     /** Session ID */
     sessionId: string;
 };
-/** The input of `patchGamesGameIdSessionsSessionId` (PATCH /games/{game_id}/sessions/{session_id}). */
-export type PatchGamesGameIdSessionsSessionIdOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `patchGamesSessionsSessionId` (PATCH /games/{game_id}/sessions/{session_id}). */
+export type PatchGamesSessionsSessionIdOperationInput = {
     /** Session ID */
     sessionId: string;
     /** Fields to change */
     body: UpdateRequest;
 };
-/** The input of `postGamesGameIdSessionsSessionIdInvites` (POST /games/{game_id}/sessions/{session_id}/invites). */
-export type PostGamesGameIdSessionsSessionIdInvitesOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `postGamesSessionsSessionIdInvites` (POST /games/{game_id}/sessions/{session_id}/invites). */
+export type PostGamesSessionsSessionIdInvitesOperationInput = {
     /** Session ID */
     sessionId: string;
     /** Friend to invite */
     body: InviteRequest;
 };
-/** The input of `postGamesGameIdSessionsSessionIdMembers` (POST /games/{game_id}/sessions/{session_id}/members). */
-export type PostGamesGameIdSessionsSessionIdMembersOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `postGamesSessionsSessionIdMembers` (POST /games/{game_id}/sessions/{session_id}/members). */
+export type PostGamesSessionsSessionIdMembersOperationInput = {
     /** Session ID */
     sessionId: string;
     /** Join request */
     body: JoinRequest;
 };
-/** The input of `deleteGamesGameIdSessionsSessionIdMembersMe` (DELETE /games/{game_id}/sessions/{session_id}/members/me). */
-export type DeleteGamesGameIdSessionsSessionIdMembersMeOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `deleteGamesSessionsSessionIdMembersMe` (DELETE /games/{game_id}/sessions/{session_id}/members/me). */
+export type DeleteGamesSessionsSessionIdMembersMeOperationInput = {
     /** Session ID */
     sessionId: string;
 };
-/** The input of `deleteGamesGameIdSessionsSessionIdMembersUserId` (DELETE /games/{game_id}/sessions/{session_id}/members/{user_id}). */
-export type DeleteGamesGameIdSessionsSessionIdMembersUserIdOperationInput = {
-    /** App ID */
-    gameId: number;
+/** The input of `deleteGamesSessionsSessionIdMembersUserId` (DELETE /games/{game_id}/sessions/{session_id}/members/{user_id}). */
+export type DeleteGamesSessionsSessionIdMembersUserIdOperationInput = {
     /** Session ID */
     sessionId: string;
     /** Guest's user ID */
@@ -2714,7 +3439,7 @@ export type GetSearchOperationInput = {
     query: string;
     /** Search mode */
     mode: "suggest" | "match";
-    /** Types suggest(apps, studios, tags, users), match(username) */
+    /** Types suggest(apps, studios, tags, communities, users), match(username) */
     types: string;
     /** Number of results per type (default 5, max 20) this is ignored on match */
     limit?: string;
@@ -2827,6 +3552,22 @@ export type PostStudiosStudioIdAppsAppIdBuildsBuildIdPlatformsOperationInput = {
     /** Array of build platforms to be add to the build */
     body: Array<CreateBuildPlatformRequest>;
 };
+/** The input of `postStudiosStudioIdAppsAppIdCommunity` (POST /studios/{studio_id}/apps/{app_id}/community). */
+export type PostStudiosStudioIdAppsAppIdCommunityOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+    /** The community's name */
+    body: OfficialCommunityRequest;
+};
+/** The input of `getStudiosStudioIdAppsAppIdDemoTemplate` (GET /studios/{studio_id}/apps/{app_id}/demo-template). */
+export type GetStudiosStudioIdAppsAppIdDemoTemplateOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+};
 /** The input of `getStudiosStudioIdAppsAppIdExternalLinks` (GET /studios/{studio_id}/apps/{app_id}/external-links). */
 export type GetStudiosStudioIdAppsAppIdExternalLinksOperationInput = {
     /** Studio ID */
@@ -2867,6 +3608,15 @@ export type GetStudiosStudioIdAppsAppIdHeaderOperationInput = {
     studioId: string;
     /** App ID */
     appId: string;
+};
+/** The input of `getStudiosStudioIdAppsAppIdInsights` (GET /studios/{studio_id}/apps/{app_id}/insights). */
+export type GetStudiosStudioIdAppsAppIdInsightsOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+    /** Window in days (default 30, max 90) */
+    days?: number;
 };
 /** The input of `getStudiosStudioIdAppsAppIdIntegrations` (GET /studios/{studio_id}/apps/{app_id}/integrations). */
 export type GetStudiosStudioIdAppsAppIdIntegrationsOperationInput = {
@@ -3003,6 +3753,44 @@ export type GetStudiosStudioIdAppsAppIdIntegrationsIntegrationIdSetupOperationIn
     /** Launch integration ID */
     integrationId: string;
 };
+/** The input of `putStudiosStudioIdAppsAppIdIntegrationsIntegrationIdWebOrigins` (PUT /studios/{studio_id}/apps/{app_id}/integrations/{integration_id}/web-origins). */
+export type PutStudiosStudioIdAppsAppIdIntegrationsIntegrationIdWebOriginsOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+    /** Launch integration ID */
+    integrationId: string;
+    /** Web origins */
+    body: SetWebOriginsRequest;
+};
+/** The input of `getStudiosStudioIdAppsAppIdItems` (GET /studios/{studio_id}/apps/{app_id}/items). */
+export type GetStudiosStudioIdAppsAppIdItemsOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+};
+/** The input of `postStudiosStudioIdAppsAppIdItems` (POST /studios/{studio_id}/apps/{app_id}/items). */
+export type PostStudiosStudioIdAppsAppIdItemsOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+    /** Item */
+    body: CreateItemRequest;
+};
+/** The input of `patchStudiosStudioIdAppsAppIdItemsItemId` (PATCH /studios/{studio_id}/apps/{app_id}/items/{item_id}). */
+export type PatchStudiosStudioIdAppsAppIdItemsItemIdOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+    /** Item ID */
+    itemId: string;
+    /** Changes */
+    body: UpdateItemRequest;
+};
 /** The input of `getStudiosStudioIdAppsAppIdMedia` (GET /studios/{studio_id}/apps/{app_id}/media). */
 export type GetStudiosStudioIdAppsAppIdMediaOperationInput = {
     /** App ID */
@@ -3045,6 +3833,15 @@ export type PatchStudiosStudioIdAppsAppIdMediaOrderOperationInput = {
     appId: string;
     /** Array of media uuids and orders to be updated */
     body: Array<MediaOrderUpdate>;
+};
+/** The input of `postStudiosStudioIdAppsAppIdMediaParts` (POST /studios/{studio_id}/apps/{app_id}/media/parts). */
+export type PostStudiosStudioIdAppsAppIdMediaPartsOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** App ID */
+    appId: string;
+    /** Upload and the parts still to send */
+    body: RenewAppMediaPartsRequest;
 };
 /** The input of `putStudiosStudioIdAppsAppIdOfficialCommunity` (PUT /studios/{studio_id}/apps/{app_id}/official-community). */
 export type PutStudiosStudioIdAppsAppIdOfficialCommunityOperationInput = {
@@ -3155,6 +3952,18 @@ export type DeleteStudiosStudioIdAppsAppIdTagsOperationInput = {
     appId: string;
     /** Array of tag uuids to be remove from the app */
     body: Array<string>;
+};
+/** The input of `postStudiosStudioIdCommunity` (POST /studios/{studio_id}/community). */
+export type PostStudiosStudioIdCommunityOperationInput = {
+    /** Studio ID */
+    studioId: string;
+    /** The community's name and who can find and join it */
+    body: StudioCommunityRequest;
+};
+/** The input of `getStudiosStudioIdDemoTemplates` (GET /studios/{studio_id}/demo-templates). */
+export type GetStudiosStudioIdDemoTemplatesOperationInput = {
+    /** Studio ID */
+    studioId: string;
 };
 /** The input of `getStudiosStudioIdExternalLinks` (GET /studios/{studio_id}/external-links). */
 export type GetStudiosStudioIdExternalLinksOperationInput = {
@@ -3320,6 +4129,13 @@ export type PostUsersMeFeedbackOperationInput = {
     /** User feedback */
     body: UserFeedbackRequest;
 };
+/** The input of `getUsersMeFollows` (GET /users/me/follows). */
+export type GetUsersMeFollowsOperationInput = {
+    /** Page size (default 24, max 100) */
+    limit?: number;
+    /** Items to skip */
+    offset?: number;
+};
 /** The input of `postUsersMeFriendsRequestsUserId` (POST /users/me/friends/requests/{user_id}). */
 export type PostUsersMeFriendsRequestsUserIdOperationInput = {
     /** User ID */
@@ -3357,6 +4173,21 @@ export type DeleteUsersMeGameCredentialsCredentialIdOperationInput = {
     /** Credential ID */
     credentialId: string;
 };
+/** The input of `getUsersMeGames` (GET /users/me/games). */
+export type GetUsersMeGamesOperationInput = {
+    /** Search the game name */
+    q?: string;
+    /** Tag ID; repeat for several */
+    tag?: Array<string>;
+    /** Platform code, e.g. windows */
+    platform?: string;
+    /** Order */
+    sort?: "recent" | "name";
+    /** Page size (default 24, max 100) */
+    limit?: number;
+    /** Items to skip */
+    offset?: number;
+};
 /** The input of `postUsersMeImages` (POST /users/me/images). */
 export type PostUsersMeImagesOperationInput = {
     /** Image to be uploaded */
@@ -3385,7 +4216,7 @@ export type PostUsersMePresenceAvailabilityOperationInput = {
 /** The input of `postUsersMePresenceStatus` (POST /users/me/presence/status). */
 export type PostUsersMePresenceStatusOperationInput = {
     /** Status */
-    body: Status;
+    body: SetStatusRequest;
 };
 /** The input of `patchUsersMeProfile` (PATCH /users/me/profile). */
 export type PatchUsersMeProfileOperationInput = {
@@ -3427,8 +4258,23 @@ export type PostUsersMeUnblockUserIdOperationInput = {
     /** User ID */
     userId: string;
 };
+/** The input of `getUsersMeWishlist` (GET /users/me/wishlist). */
+export type GetUsersMeWishlistOperationInput = {
+    /** Page size (default 24, max 100) */
+    limit?: number;
+    /** Items to skip */
+    offset?: number;
+};
+/** The input of `getWs` (GET /ws). */
+export type GetWsOperationInput = {
+    /** Launch integration ID whose stored web origins may open this socket */
+    integrationId?: string;
+};
+/** The media types a request body is encoded as. */
 export type RestRequestContentType = "application/json" | "application/x-www-form-urlencoded";
+/** What sends the requests: the hand-written REST client, or a test double. */
 export type RestApiTransport = {
+    /** Sends one request and resolves to its decoded body, or null when it has none. */
     request<T>(path: string, init?: {
         method?: string;
         body?: unknown;
@@ -3440,7 +4286,13 @@ export type RestApiTransport = {
 /** Typed operations layered over the hand-written REST transport. */
 export declare class RestApi {
     private readonly transport;
-    constructor(transport: RestApiTransport);
+    private readonly environmentId;
+    /**
+     * @param environmentId The environment id from Studio. The operations on a
+     * game's own routes, such as `postGamesSessions`, read the game from it.
+     */
+    constructor(transport: RestApiTransport, environmentId?: string);
+    private appId;
     /**
      * Get a jurisdiction's age-gate requirements
      *
@@ -3462,19 +4314,9 @@ export declare class RestApi {
      */
     getAnnouncements(input?: GetAnnouncementsOperationInput): Promise<AnnouncementPage | null>;
     /**
-     * Mark announcements read
-     *
-     * Moves the caller's read position up to a published announcement, normally the newest one they were shown, so it and everything older stop counting as unread. The position never moves back: naming an older post changes nothing. Answers 404 for a post that does not exist or is not published.
-     *
-     * Tags: announcements.
-     *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
-     */
-    postAnnouncementsLastReadAnnouncementId(input: PostAnnouncementsLastReadAnnouncementIdOperationInput): Promise<null>;
-    /**
      * Unread announcement count
      *
-     * How many announcements were published after the caller's read position, for a badge. Before a user has read any, posts published before they signed up do not count.
+     * How many announcements published since the caller signed up they have not opened, for a badge.
      *
      * Tags: announcements.
      *
@@ -3482,9 +4324,29 @@ export declare class RestApi {
      */
     getAnnouncementsUnread(): Promise<UnreadCount | null>;
     /**
+     * Announcement
+     *
+     * One published announcement, for a page or a shared link. Answers 404 for a draft, a post scheduled for later or an unknown id. Viewing it does not mark it read.
+     *
+     * Tags: announcements.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
+     */
+    getAnnouncementsAnnouncementId(input: GetAnnouncementsAnnouncementIdOperationInput): Promise<Announcement | null>;
+    /**
+     * Mark an announcement read
+     *
+     * Records that the caller opened a published announcement, so it stops counting as unread. Other posts are not affected. Marking a post read again changes nothing. Answers 404 for a draft, a post scheduled for later or an unknown id.
+     *
+     * Tags: announcements.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
+     */
+    postAnnouncementsAnnouncementIdRead(input: PostAnnouncementsAnnouncementIdReadOperationInput): Promise<null>;
+    /**
      * Browse and search the store
      *
-     * The store catalog: published apps, filtered and sorted. Every filter is optional; `tag` may repeat and matches apps carrying every tag given. `sort` defaults to `relevance` with `q` and `new` without. Public.
+     * The store catalog: published apps, filtered and sorted. Every filter is optional; `tag` may repeat and matches apps carrying every tag given. `released` is whether the game is out: a `day` release that has passed. `sort` defaults to `relevance` with `q` and `new` without; `new` is newest to go live first. Public.
      *
      * Tags: store.
      *
@@ -3504,13 +4366,43 @@ export declare class RestApi {
     /**
      * An app's store page
      *
-     * An app's store page, by its UUID. Public. A published or archived app's page, or an unlisted one's: an app that is not yet published is in no list, shelf or search, but its page opens for anyone with its URL, and says unlisted: true. A rejected app has no page.
+     * An app's store page, by its UUID. Public. Published and archived apps have pages. A draft app has a page only while its UUID is operator-allowlisted; it remains absent from lists, shelves and search. A rejected app has no page. A signed-in caller also learns whether it is on their wishlist and whether they follow it. The read counts as a page view.
      *
      * Tags: store.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 404 no app with a page has this id: resource_not_found. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 a bearer was sent and refused: unauthorized. 403 the bearer is a game credential or the account is consent-locked: forbidden. 404 no app with a page has this id: resource_not_found. 500 Internal Server Error: internal_error.
      */
     getAppsAppId(input: GetAppsAppIdOperationInput): Promise<StoreApp | null>;
+    /**
+     * Store page community snapshot
+     *
+     * Returns the live communities about a published game for its store page: the official community first, then players' communities by member count. Any app that is not published is a 404.
+     *
+     * Tags: app.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_app_id, invalid_limit. 404 Not Found: resource_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error.
+     */
+    getAppsAppIdCommunities(input: GetAppsAppIdCommunitiesOperationInput): Promise<AppCommunitiesResponse | null>;
+    /**
+     * Follow a game
+     *
+     * Follows the app for its news. Answers 204 whether or not the caller already followed it.
+     *
+     * Tags: store.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 404 no published or archived app has this id: resource_not_found. 500 Internal Server Error: internal_error.
+     */
+    putAppsAppIdFollow(input: PutAppsAppIdFollowOperationInput): Promise<null>;
+    /**
+     * Unfollow a game
+     *
+     * Stops following the app. Answers 204 whether or not the caller followed it.
+     *
+     * Tags: store.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     */
+    deleteAppsAppIdFollow(input: DeleteAppsAppIdFollowOperationInput): Promise<null>;
     /**
      * Report App
      *
@@ -3521,6 +4413,26 @@ export declare class RestApi {
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_app_id, failed_to_decode_json, report_reason_invalid, report_limit_reached. 401 Unauthorized: unauthorized. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
      */
     postAppsAppIdReport(input: PostAppsAppIdReportOperationInput): Promise<null>;
+    /**
+     * Put a game on my wishlist
+     *
+     * Adds the app to the caller's wishlist. Answers 204 whether or not it was already there.
+     *
+     * Tags: store.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 404 no published or archived app has this id: resource_not_found. 500 Internal Server Error: internal_error.
+     */
+    putAppsAppIdWishlist(input: PutAppsAppIdWishlistOperationInput): Promise<null>;
+    /**
+     * Take a game off my wishlist
+     *
+     * Removes the app from the caller's wishlist. Answers 204 whether or not it was there.
+     *
+     * Tags: store.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     */
+    deleteAppsAppIdWishlist(input: DeleteAppsAppIdWishlistOperationInput): Promise<null>;
     /**
      * Complete Cognito SSO federation
      *
@@ -3584,7 +4496,7 @@ export declare class RestApi {
     /**
      * Read the current handoff credential
      *
-     * Returns the bearer a game receives for the configured integration: the caller's own access token and its expiry, or, where the deployment opts in, a new revocable game credential. It never returns a refresh credential.
+     * Returns the bearer a game receives for the configured integration: the caller's own access token and its expiry, or, where the deployment opts in, a new revocable game credential. A game credential is durable, with no fixed expiry, so its expiresAt is null; a web bearer has one. Clients must accept both. It never returns a refresh credential.
      *
      * Tags: auth.
      *
@@ -3614,7 +4526,7 @@ export declare class RestApi {
     /**
      * Logout user
      *
-     * Ends the single session the presented refresh token belongs to. Other sessions the user has open are left signed in; use the session endpoints to see or end those.
+     * Ends the single session the presented refresh token belongs to, and signs the account out of every game it has connected so far, whichever browser approved it. Other browser sessions the user has open are left signed in; use the session endpoints to see or end those.
      *
      * Tags: auth.
      *
@@ -3638,7 +4550,7 @@ export declare class RestApi {
      *
      * Tags: auth.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, email_required, email_invalid, password_required, password_invalid, username_invalid, date_of_birth_required, date_of_birth_invalid, jurisdiction_required, jurisdiction_invalid. 403 Forbidden: forbidden. 409 Conflict: email_exists, user_exists, email_registered_with_sso, email_registered_with_password, identity_already_linked. 500 Internal Server Error: internal_error, user_creation_failed. 503 Age assurance (k-ID) unavailable: age_assurance_unavailable.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, email_required, email_invalid, password_required, password_invalid, username_invalid, date_of_birth_required, date_of_birth_invalid, jurisdiction_required, jurisdiction_invalid. 403 Forbidden: forbidden. 409 Conflict: email_exists, user_exists, email_registered_with_sso, email_registered_with_password, identity_already_linked, jurisdiction_mismatch. 500 Internal Server Error: internal_error, user_creation_failed. 503 Age assurance (k-ID) unavailable: age_assurance_unavailable.
      */
     postAuthSignup(input: PostAuthSignupOperationInput): Promise<SignupResponse | null>;
     /**
@@ -3684,7 +4596,7 @@ export declare class RestApi {
     /**
      * Redeem an SSO sign-in's outcome
      *
-     * The completion page calls this with the code the callback put in its URL and the verifier whose S256 hash started the sign-in. A code is redeemed once, within 5 minutes; an unknown, used or expired code, or the wrong verifier, answers federation_state_invalid. A failed sign-in answers with the error the callback hit: the same status, code and request id. Otherwise it answers how the sign-in ended, and for a signup or link_required outcome the continuation token for the next step.
+     * The client calls this with the code the callback put in its URL and the verifier whose S256 hash started the sign-in. A code is redeemed once, within 5 minutes; an unknown, used or expired code, or the wrong verifier, answers federation_state_invalid. A failed sign-in answers with the error the callback hit: the same status, code and request id. Otherwise it answers how the sign-in ended, for a signup or link_required outcome the continuation token for the next step, and for a signed_in outcome the tokens, in the body and the refresh cookie as POST /auth/login answers them.
      *
      * Tags: auth.
      *
@@ -3694,7 +4606,7 @@ export declare class RestApi {
     /**
      * Begin Cognito SSO federation
      *
-     * Redirects to Cognito's hosted authorize endpoint for the named provider (google or apple), sending the browser straight to that provider. code_challenge is the S256 hash of a secret the client keeps: only the client presenting that secret can redeem the sign-in's outcome at POST /auth/sso/result. With prompt=select_account, and where Cognito's sign-out is configured, the browser first goes through Cognito's /logout to clear Cognito's own session, which returns it to GET /auth/sso/continue. Answers federation_unavailable when SSO is not configured for this environment.
+     * Redirects to Cognito's hosted authorize endpoint for the named provider (google or apple), sending the browser straight to that provider. code_challenge is the S256 hash of a secret the client keeps: only the client presenting that secret can redeem the sign-in's outcome at POST /auth/sso/result. With prompt=select_account, and where Cognito's sign-out is configured, the browser first goes through Cognito's /logout to clear Cognito's own session, which returns it to GET /auth/sso/continue. Answers federation_unavailable when SSO is not configured for this environment. client=mobile and client=desktop return to the HTTPS mobile completion page (FEDERATION_MOBILE_COMPLETION_URL) instead of the web one; for desktop the page is given client=desktop, and client_state when sent, alongside the code, on success and failure alike. client_state is only accepted with client=desktop.
      *
      * Tags: auth.
      *
@@ -3734,11 +4646,11 @@ export declare class RestApi {
     /**
      * Get channel messages
      *
-     * Returns a paginated list of messages for the requested channel. **NOTE:** If a parentMessageId is not provided this will only return top level messages.
+     * Returns a paginated list of messages for the requested channel. **NOTE:** If a parentMessageId is not provided this will only return top level messages. A game credential reads only a session channel of its own app, and a child in that session also needs the age permission for the session's visibility, as on the socket.
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_channel_id, invalid_before_message_id, invalid_parent_message_id, invalid_limit. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, not_channel_member. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_channel_id, invalid_before_message_id, invalid_parent_message_id, invalid_limit. 401 Unauthorized: unauthorized. 403 not_channel_member, or forbidden for a child in a game session without the age permission: forbidden, not_channel_member. 500 Internal Server Error: internal_error. 503 auth_unavailable: a child's age permission could not be checked: auth_unavailable.
      */
     getChatChannelsChannelIdMessages(input: GetChatChannelsChannelIdMessagesOperationInput): Promise<FetchMessagesResponse | null>;
     /**
@@ -3754,17 +4666,17 @@ export declare class RestApi {
     /**
      * Create new chat community
      *
-     * Creates and returns a new chat community
+     * Creates and returns a new chat community owned by the caller. Visibility is required; a public community is open unless joinPolicy says invite_only, and private with open is 400. With `appId` it is a player's community about that game, which must be published, and its name cannot contain "official".
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_name. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_name, invalid_visibility, invalid_join_policy, app_not_published, official_name_reserved. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
      */
     postChatCommunities(input: PostChatCommunitiesOperationInput): Promise<CommunityResponse | null>;
     /**
      * Community Discovery
      *
-     * Used to discover public accessible communities. The official community of a game that is not yet published is unlisted, like the game: it is joinable by id but left out here.
+     * Used to discover public accessible communities. The official community of a game that is not yet published is unlisted, like the game: it is joinable by id but left out here. A private community is never listed; an invite-only one is listed with joinPolicy invite_only and cannot be previewed or joined from here.
      *
      * Tags: chat.
      *
@@ -3784,11 +4696,11 @@ export declare class RestApi {
     /**
      * Community Discovery Preview
      *
-     * Used to preview a public accessible community.
+     * Used to preview a public, open community. An invite-only community is 403 and a private one is 404, the same as one that does not exist.
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id. 401 Unauthorized: unauthorized. 403 The community is invite only: community_invite_only. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
      */
     postChatCommunitiesDiscoveryCommunityIdPreview(input: PostChatCommunitiesDiscoveryCommunityIdPreviewOperationInput): Promise<CommunitiesListResponse | null>;
     /**
@@ -3804,11 +4716,11 @@ export declare class RestApi {
     /**
      * Update chat community
      *
-     * Updates and returns an existing chat community
+     * Updates and returns an existing chat community. The name and `appId` take community.edit. Visibility and join policy are the owner's alone: anyone else gets 403. Private without a join policy makes the community invite only, and private with open is 400. A game's official community stays public and open (409). `appId` links a player's community to a published game and null unlinks it; it is refused on a studio's community and on a game's official community. A player's community linked to a game cannot have "official" in its name.
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id, invalid_community_name. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id, invalid_community_name, invalid_visibility, invalid_join_policy, invalid_app_id, app_not_published, official_name_reserved, bad_request. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 409 The community is a game's official community, which stays public and open: official_community_must_stay_public. 500 Internal Server Error: internal_error.
      */
     patchChatCommunitiesCommunityId(input: PatchChatCommunitiesCommunityIdOperationInput): Promise<CommunityResponse | null>;
     /**
@@ -3824,13 +4736,13 @@ export declare class RestApi {
     /**
      * Get community channels
      *
-     * Returns the channels for the given community
+     * Returns the channels of the community the caller can see, each with canSend. A caller with community.manage_channels also gets each channel's audience.
      *
      * Tags: chat.
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, not_community_member. 500 Internal Server Error: internal_error.
      */
-    getChatCommunitiesCommunityIdChannels(input: GetChatCommunitiesCommunityIdChannelsOperationInput): Promise<Array<ListCommunityChannelsRow> | null>;
+    getChatCommunitiesCommunityIdChannels(input: GetChatCommunitiesCommunityIdChannelsOperationInput): Promise<Array<ChannelResponse> | null>;
     /**
      * Create a new channel
      *
@@ -3852,6 +4764,16 @@ export declare class RestApi {
      */
     patchChatCommunitiesCommunityIdChannelsChannelId(input: PatchChatCommunitiesCommunityIdChannelsChannelIdOperationInput): Promise<UpdateChannelRow | null>;
     /**
+     * Set who can see and post in a channel
+     *
+     * Replaces the channel's view and send settings. Each is everyone, or listed: only the given roles and groups of the community, and the owner. The everyone role can't be listed. Needs community.manage_channels and sight of the channel; a manager who can't see it gets 404. Online members who gain or lose sight of the channel are sent chat.channel or chat.channel.removed.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id, invalid_channel_id, invalid_channel_audience. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
+     */
+    putChatCommunitiesCommunityIdChannelsChannelIdAudience(input: PutChatCommunitiesCommunityIdChannelsChannelIdAudienceOperationInput): Promise<ChannelAudience | null>;
+    /**
      * Get community groups
      *
      * Returns an array of groups for the community
@@ -3868,7 +4790,7 @@ export declare class RestApi {
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id, invalid_group_name. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id, invalid_group_name, invalid_emoji. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, emoji_not_owned. 500 Internal Server Error: internal_error.
      */
     postChatCommunitiesCommunityIdGroups(input: PostChatCommunitiesCommunityIdGroupsOperationInput): Promise<GroupResponse | null>;
     /**
@@ -3878,7 +4800,7 @@ export declare class RestApi {
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id, invalid_group_id, invalid_group_name. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id, invalid_group_id, invalid_group_name, invalid_emoji. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, emoji_not_owned. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
      */
     patchChatCommunitiesCommunityIdGroupsGroupId(input: PatchChatCommunitiesCommunityIdGroupsGroupIdOperationInput): Promise<GroupResponse | null>;
     /**
@@ -3938,7 +4860,7 @@ export declare class RestApi {
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: resource_not_found. 409 Conflict: resource_already_exists. 422 Unprocessable Entity: media_rejected. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, invalid_community_id. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: resource_not_found. 409 Conflict: upload_missing, upload_content_type_mismatch. 422 Unprocessable Entity: media_rejected. 500 Internal Server Error: internal_error.
      */
     postChatCommunitiesCommunityIdImagesComplete(input: PostChatCommunitiesCommunityIdImagesCompleteOperationInput): Promise<Scanning | null>;
     /**
@@ -3974,13 +4896,53 @@ export declare class RestApi {
     /**
      * Join community
      *
-     * Adds calling user as a member to the community **NOTE:** This is will only work for public communities that allow all users to join
+     * Adds calling user as a member to the community. Only a public, open community can be joined here; the others are joined through an invite.
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id. 401 Unauthorized: unauthorized. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id. 401 Unauthorized: unauthorized. 403 The community is invite only: community_invite_only. 404 The community does not exist, is archived, or is private: resource_not_found. 500 Internal Server Error: internal_error.
      */
     postChatCommunitiesCommunityIdJoin(input: PostChatCommunitiesCommunityIdJoinOperationInput): Promise<null>;
+    /**
+     * List community join requests
+     *
+     * Returns a page of the community's pending join requests, oldest first, to its owner alone. Requesters the owner cannot interact with are left out. Pass the `nextCursor` from a response back as `afterRequestId` to get the following page; a null `nextCursor` is the end of the list.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id, bad_request, invalid_limit. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     */
+    getChatCommunitiesCommunityIdJoinRequests(input: GetChatCommunitiesCommunityIdJoinRequestsOperationInput): Promise<CommunityJoinRequestsPage | null>;
+    /**
+     * Request to join community
+     *
+     * Asks the owner of a public, invite-only community to let the caller in, and notifies them. An open community is joined instead (409), and a private one is 404, the same as one that does not exist. A player has one request per community. Asking again while it waits, or within 24 hours after the owner denied it, is 409 join_request_pending either way: the player is never told of a deny.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id. 401 Unauthorized: unauthorized. 404 The community does not exist, is archived, or is private: resource_not_found. 409 The community is open, the caller is a member, or a request is pending: community_open, already_community_member, join_request_pending. 500 Internal Server Error: internal_error.
+     */
+    postChatCommunitiesCommunityIdJoinRequests(input: PostChatCommunitiesCommunityIdJoinRequestsOperationInput): Promise<null>;
+    /**
+     * Approve community join request
+     *
+     * Joins the requester to the community, as accepting an invite would. Only the owner may approve.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id, bad_request. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 No pending request with this id in the community: request_not_found. 500 Internal Server Error: internal_error.
+     */
+    postChatCommunitiesCommunityIdJoinRequestsRequestIdApprove(input: PostChatCommunitiesCommunityIdJoinRequestsRequestIdApproveOperationInput): Promise<null>;
+    /**
+     * Deny community join request
+     *
+     * Refuses the request without telling the requester, who may ask again 24 hours later. Only the owner may deny.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_community_id, bad_request. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 No pending request with this id in the community: request_not_found. 500 Internal Server Error: internal_error.
+     */
+    postChatCommunitiesCommunityIdJoinRequestsRequestIdDeny(input: PostChatCommunitiesCommunityIdJoinRequestsRequestIdDenyOperationInput): Promise<null>;
     /**
      * Get community members
      *
@@ -4002,9 +4964,19 @@ export declare class RestApi {
      */
     deleteChatCommunitiesCommunityIdMembersMemberId(input: DeleteChatCommunitiesCommunityIdMembersMemberIdOperationInput): Promise<null>;
     /**
+     * Report Community
+     *
+     * Reports a community to Haiven, with the same reasons as a player or message. The caller can report the same community once per hour, and can't report one they own. **NOTE:** The community's owner is not notified.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 404 Not Found: resource_not_found. 500 Internal Server Error: internal_error.
+     */
+    postChatCommunitiesCommunityIdReport(input: PostChatCommunitiesCommunityIdReportOperationInput): Promise<null>;
+    /**
      * Get community stats
      *
-     * Returns the community's activity summary: open reports, message rate and last activity. Restricted to callers holding community.view_insights, which is the owner unless a role has been granted it. messagesPerDay is the mean over the trailing seven days; lastActiveAt is null for a community with no visible messages.
+     * Returns the community's activity summary: open reports, message rate and last activity. Restricted to callers holding community.view_insights, which is the owner unless a role has been granted it. messagesPerDay is the mean over the trailing seven days and previousMessagesPerDay the mean over the seven days before; lastActiveAt is null for a community with no visible messages.
      *
      * Tags: chat.
      *
@@ -4020,7 +4992,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
      */
-    getChatMe(): Promise<Array<DM> | null>;
+    getChatMe(): Promise<Array<DMListing> | null>;
     /**
      * Leave DM
      *
@@ -4048,7 +5020,7 @@ export declare class RestApi {
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, content_required, invalid_channel_id, invalid_parent_message_id. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, not_channel_member. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, content_required, invalid_channel_id, invalid_parent_message_id, invalid_emoji. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, not_channel_member, emoji_not_owned. 500 Internal Server Error: internal_error.
      */
     postChatMessages(input: PostChatMessagesOperationInput): Promise<MessageSubmission | null>;
     /**
@@ -4058,7 +5030,7 @@ export declare class RestApi {
      *
      * Tags: chat.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, content_required, invalid_message_id. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, not_message_author. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: failed_to_decode_json, content_required, invalid_message_id, invalid_emoji. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, not_message_author, emoji_not_owned. 500 Internal Server Error: internal_error.
      */
     patchChatMessages(input: PatchChatMessagesOperationInput): Promise<MessageSubmission | null>;
     /**
@@ -4072,9 +5044,29 @@ export declare class RestApi {
      */
     deleteChatMessagesMessageId(input: DeleteChatMessagesMessageIdOperationInput): Promise<MessageEvent | null>;
     /**
+     * Add my reaction to a message
+     *
+     * Adds the caller's reaction with one emoji. The caller must be able to send in the message's channel. Adding the same reaction twice is not an error. A message holds up to 20 different emoji.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_message_id, invalid_emoji. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, not_channel_member, emoji_not_owned. 404 Not Found: message_not_found. 409 Conflict: reaction_limit_reached. 500 Internal Server Error: internal_error.
+     */
+    putChatMessagesMessageIdReactionsEmoji(input: PutChatMessagesMessageIdReactionsEmojiOperationInput): Promise<null>;
+    /**
+     * Remove my reaction from a message
+     *
+     * Removes the caller's reaction with one emoji. It succeeds whether or not the reaction existed.
+     *
+     * Tags: chat.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_message_id, invalid_emoji. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     */
+    deleteChatMessagesMessageIdReactionsEmoji(input: DeleteChatMessagesMessageIdReactionsEmojiOperationInput): Promise<null>;
+    /**
      * Report Message
      *
-     * Reports a chat message to Haiven. The reported author and a snapshot of the message are resolved server-side, so only the reason and details are accepted from the caller. The caller must be a member of the message's channel and can report a given message only once. **NOTE:** The author of the reported message is not notified.
+     * Reports a chat message to Haiven. The reported author and a snapshot of the message are resolved server-side, so only the reason and details are accepted from the caller. The caller must be a current member of the message's channel or, on a session channel, a former participant of that session reporting a message created during their participation. A game credential may report only a message in a session channel of its own app; any other message answers 403 message_not_accessible. A caller can report a given message only once. **NOTE:** The author of the reported message is not notified.
      *
      * Tags: chat.
      *
@@ -4090,7 +5082,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: resource_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    getGamesGameIdAccess(input: GetGamesGameIdAccessOperationInput): Promise<GameAccessResponse | null>;
+    getGamesAccess(): Promise<GameAccessResponse | null>;
     /**
      * List sessions I can join
      *
@@ -4100,7 +5092,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: session_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    getGamesGameIdSessions(input: GetGamesGameIdSessionsOperationInput): Promise<SessionList | null>;
+    getGamesSessions(input?: GetGamesSessionsOperationInput): Promise<SessionList | null>;
     /**
      * Create a peer-to-peer session
      *
@@ -4110,7 +5102,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, age_verification_required, parental_consent_required, jurisdiction_prohibited, own_age_verification_required, child_lite_access_available, game_access_required. 404 Not Found: session_not_found. 409 Conflict: connection_not_bound, already_in_session. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable, relay_unavailable.
      */
-    postGamesGameIdSessions(input: PostGamesGameIdSessionsOperationInput): Promise<CreateResponse | null>;
+    postGamesSessions(input: PostGamesSessionsOperationInput): Promise<CreateResponse | null>;
     /**
      * Get a session's roster
      *
@@ -4120,7 +5112,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: session_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    getGamesGameIdSessionsSessionId(input: GetGamesGameIdSessionsSessionIdOperationInput): Promise<Roster | null>;
+    getGamesSessionsSessionId(input: GetGamesSessionsSessionIdOperationInput): Promise<Roster | null>;
     /**
      * Update a session
      *
@@ -4130,7 +5122,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: session_not_found. 409 Conflict: session_update_refused. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    patchGamesGameIdSessionsSessionId(input: PatchGamesGameIdSessionsSessionIdOperationInput): Promise<Roster | null>;
+    patchGamesSessionsSessionId(input: PatchGamesSessionsSessionIdOperationInput): Promise<Roster | null>;
     /**
      * Invite a friend to a session
      *
@@ -4140,7 +5132,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: session_not_found, resource_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    postGamesGameIdSessionsSessionIdInvites(input: PostGamesGameIdSessionsSessionIdInvitesOperationInput): Promise<null>;
+    postGamesSessionsSessionIdInvites(input: PostGamesSessionsSessionIdInvitesOperationInput): Promise<null>;
     /**
      * Join a peer-to-peer session
      *
@@ -4150,7 +5142,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden, age_verification_required, parental_consent_required, jurisdiction_prohibited, own_age_verification_required, child_lite_access_available, kicked_from_session, game_access_required. 404 Not Found: session_not_found. 409 Conflict: connection_not_bound, already_in_session, session_locked, session_full. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    postGamesGameIdSessionsSessionIdMembers(input: PostGamesGameIdSessionsSessionIdMembersOperationInput): Promise<JoinResponse | null>;
+    postGamesSessionsSessionIdMembers(input: PostGamesSessionsSessionIdMembersOperationInput): Promise<JoinResponse | null>;
     /**
      * Leave a session
      *
@@ -4160,7 +5152,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: session_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    deleteGamesGameIdSessionsSessionIdMembersMe(input: DeleteGamesGameIdSessionsSessionIdMembersMeOperationInput): Promise<null>;
+    deleteGamesSessionsSessionIdMembersMe(input: DeleteGamesSessionsSessionIdMembersMeOperationInput): Promise<null>;
     /**
      * Kick a member
      *
@@ -4170,7 +5162,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: session_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
-    deleteGamesGameIdSessionsSessionIdMembersUserId(input: DeleteGamesGameIdSessionsSessionIdMembersUserIdOperationInput): Promise<null>;
+    deleteGamesSessionsSessionIdMembersUserId(input: DeleteGamesSessionsSessionIdMembersUserIdOperationInput): Promise<null>;
     /**
      * k-ID webhook receiver
      *
@@ -4332,7 +5324,7 @@ export declare class RestApi {
     /**
      * Update a role
      *
-     * Updates the name and/or permissions of an existing role.
+     * Updates the name, color, icon and/or permissions of an existing role. The everyone role takes only permissions, color and icon.
      *
      * Tags: permissions.
      *
@@ -4370,6 +5362,16 @@ export declare class RestApi {
      */
     deletePermissionsResourceIdRolesRoleIdMembersUserId(input: DeletePermissionsResourceIdRolesRoleIdMembersUserIdOperationInput): Promise<null>;
     /**
+     * Get the offline snapshot keys
+     *
+     * Returns the key set that verifies signed offline snapshots: a JWS with typ haiven-offline-keys+jwt, signed by a root key built into the SDK, over the public signing keys. keySet is null when both offline snapshots are off. Caches may keep the answer for an hour (Cache-Control: public, max-age=3600). The route takes no credential. 429 rate_limited carries Retry-After in seconds.
+     *
+     * Tags: public.
+     *
+     * Error codes (open: an unlisted code is still possible): 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error.
+     */
+    getPublicOfflineKeys(): Promise<KeysResponse | null>;
+    /**
      * Gets Public studio profile
      *
      * Returns a publice studio profile using the provided studio slug
@@ -4402,7 +5404,7 @@ export declare class RestApi {
     /**
      * Report an SDK error
      *
-     * Stores one bounded, retry-safe SDK error report. Stack traces and arbitrary metadata are not accepted. Message and annotated context are optional and should never contain secrets. Annotations identify their provenance as user or agent. A bearer token is optional; when present it must be valid and attributes the report to its account. A game credential is accepted for its own runtime.integrationId only; another one answers 403 forbidden.
+     * Stores one bounded, retry-safe SDK error report. Stack traces and arbitrary metadata are not accepted. Message is optional. Each annotation requires provenance and context, and neither should contain secrets. Annotations identify their provenance as user or agent. A bearer token is optional; when present it must be valid and attributes the report to its account. A game credential is accepted for its own runtime.integrationId only; another one answers 403 forbidden.
      *
      * Tags: telemetry.
      *
@@ -4462,7 +5464,7 @@ export declare class RestApi {
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 404 Steam has no app with this id: resource_not_found. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: steam_id_required, bad_request. 404 Steam has no app with this id: steam_app_not_found. 500 Internal Server Error: internal_error.
      */
     getStudiosAppsSteamImport(input: GetStudiosAppsSteamImportOperationInput): Promise<AppImport | null>;
     /**
@@ -4494,7 +5496,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
      */
-    getStudiosStudioIdApps(input: GetStudiosStudioIdAppsOperationInput): Promise<Array<ListAppsByStudioRow> | null>;
+    getStudiosStudioIdApps(input: GetStudiosStudioIdAppsOperationInput): Promise<Array<StudioAppResponse> | null>;
     /**
      * Creates new app for the current studio
      *
@@ -4502,7 +5504,7 @@ export declare class RestApi {
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: studio_id_required, failed_to_decode_json, invalid_app_name. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
      */
     postStudiosStudioIdApps(input: PostStudiosStudioIdAppsOperationInput): Promise<App | null>;
     /**
@@ -4518,11 +5520,11 @@ export declare class RestApi {
     /**
      * Update existing app
      *
-     * Updates app information. With `autoPublish`, an approved app goes live on its `releaseDate` (on approval, if that has passed); without a release date it waits to be published by hand.
+     * Updates app information. `releaseKind` and `releaseDate` set what the store says about the launch: `tba` and `coming_soon` take no date, `year` and `month` are estimates kept to the first of their period in UTC, and `day` is the launch date; a `releaseDate` sent alone is a day. With `autoPublish`, an approved app goes live on its release day (on approval, if that has passed). `autoPublish` needs a `day` release: switching it on without one is refused, and changing the kind away from a day clears it.
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: app_id_required, studio_id_required, failed_to_decode_json, invalid_app_name. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
      */
     patchStudiosStudioIdAppsAppId(input: PatchStudiosStudioIdAppsAppIdOperationInput): Promise<UpdateAppRow | null>;
     /**
@@ -4576,6 +5578,24 @@ export declare class RestApi {
      */
     postStudiosStudioIdAppsAppIdBuildsBuildIdPlatforms(input: PostStudiosStudioIdAppsAppIdBuildsBuildIdPlatformsOperationInput): Promise<Array<CreateBuildPlatformResponse> | null>;
     /**
+     * Create a game's official community
+     *
+     * Creates the game's official community, owned by the studio, with the caller as its first member and four text channels under Main: General, Announcements, Events and Changelog. It also becomes the app's official community, the one the game handoff enrolls players into. The app must be the studio's and approved or published; it stays out of discovery and the store page until the game is published. A game has one: a second is a 409 while the first is live. Only the studio owner may create it.
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: studio_id_required, app_id_required, failed_to_decode_json, invalid_community_name. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 The app is not the studio's: resource_not_found. 409 The game already has an official community, or is not approved yet: resource_already_exists, app_not_approved. 500 Internal Server Error: internal_error.
+     */
+    postStudiosStudioIdAppsAppIdCommunity(input: PostStudiosStudioIdAppsAppIdCommunityOperationInput): Promise<CommunityResponse | null>;
+    /**
+     * Read an installed SDK demo template
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found.
+     */
+    getStudiosStudioIdAppsAppIdDemoTemplate(input: GetStudiosStudioIdAppsAppIdDemoTemplateOperationInput): Promise<InstalledTemplateResponse | null>;
+    /**
      * Get apps external links
      *
      * Returns external links for the Studios app
@@ -4626,6 +5646,16 @@ export declare class RestApi {
      */
     getStudiosStudioIdAppsAppIdHeader(input: GetStudiosStudioIdAppsAppIdHeaderOperationInput): Promise<StudioAppHeader | null>;
     /**
+     * A game's wishlists, follows, store page views, play and ownership
+     *
+     * What the API records about one of the studio's games: how many players wishlist and follow it, its store page views, what its SDK reported from production builds, and who holds it, each split by the players' country: a country is named only when at least 10 players stand behind its numbers, and the rest are summed together. Playtime is not split. Daily series and counts cover the last `days` days, today included.
+     *
+     * Tags: studios.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     */
+    getStudiosStudioIdAppsAppIdInsights(input: GetStudiosStudioIdAppsAppIdInsightsOperationInput): Promise<AppInsights | null>;
+    /**
      * List an app's launch integrations
      *
      * Lists the launch integrations registered to the studio's app, by environment. The caller needs app.view_sdk.
@@ -4658,7 +5688,7 @@ export declare class RestApi {
     /**
      * Get an integration's health
      *
-     * Reports, per platform, SDK and SDK version seen in the retained events, when Haiven last heard from it, its events and sessions in the last 24 hours and its latest sdk.health report, and when each active game server key last authenticated. The caller needs app.view_sdk.
+     * Reports, per platform, SDK and SDK version seen in the retained events or game connections, when Haiven last heard from it, its events and sessions in the last 24 hours, its latest sdk.health report and when a game session last authenticated over the realtime socket with it, and when each active game server key last authenticated. The caller needs app.view_sdk.
      *
      * Tags: studio.
      *
@@ -4756,6 +5786,46 @@ export declare class RestApi {
      */
     getStudiosStudioIdAppsAppIdIntegrationsIntegrationIdSetup(input: GetStudiosStudioIdAppsAppIdIntegrationsIntegrationIdSetupOperationInput): Promise<IntegrationSetupResponse | null>;
     /**
+     * Set an integration's web origins
+     *
+     * Replaces the browser origins that may open the WebSocket for a launch integration registered to the studio's app. The caller needs app.manage_integrations. A cross-origin page connects with wss://<api-host>/v0/ws?integration_id=<public id> when its Origin is one of these. An integration the operator configures is refused with 409. An empty list clears the studio's origins.
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 The integration is not registered to the app: resource_not_found. 409 The operator configures the integration: resource_already_exists. 500 Internal Server Error: internal_error.
+     */
+    putStudiosStudioIdAppsAppIdIntegrationsIntegrationIdWebOrigins(input: PutStudiosStudioIdAppsAppIdIntegrationsIntegrationIdWebOriginsOperationInput): Promise<IntegrationResponse | null>;
+    /**
+     * List an app's items
+     *
+     * Lists the items the studio defined for its game, by ref. The caller needs app.view_sdk.
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_studio_id, invalid_app_id. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     */
+    getStudiosStudioIdAppsAppIdItems(input: GetStudiosStudioIdAppsAppIdItemsOperationInput): Promise<ItemsResponse | null>;
+    /**
+     * Define an item
+     *
+     * Defines an item of the studio's game that the game grants to players and, for a consumable, spends. The studio is the item's seller. A ref is permanent and unique across all games, and a ref a game lists for access is taken as well. A client consume right needs a consumable item. The caller needs app.manage_items.
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_studio_id, invalid_app_id, bad_request. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 409 The ref is taken, by this game or another, or listed for game access: resource_already_exists. 500 Internal Server Error: internal_error.
+     */
+    postStudiosStudioIdAppsAppIdItems(input: PostStudiosStudioIdAppsAppIdItemsOperationInput): Promise<ItemResponse | null>;
+    /**
+     * Change an item
+     *
+     * Changes an item's name, image or access rights. The ref, the app and consumable cannot change, and a body that names them is refused. A client consume right needs a consumable item, and a client grant right is refused for an item listed for game access. The caller needs app.manage_items.
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: invalid_studio_id, invalid_app_id, bad_request. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 The item is not one of the app's items: resource_not_found. 500 Internal Server Error: internal_error.
+     */
+    patchStudiosStudioIdAppsAppIdItemsItemId(input: PatchStudiosStudioIdAppsAppIdItemsItemIdOperationInput): Promise<ItemResponse | null>;
+    /**
      * Get media for app
      *
      * Returns all the app media for the given app
@@ -4772,7 +5842,7 @@ export declare class RestApi {
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json, image_fields_required, unsupported_content_type, media_too_large. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
      */
     postStudiosStudioIdAppsAppIdMedia(input: PostStudiosStudioIdAppsAppIdMediaOperationInput): Promise<CreateAppMedia | null>;
     /**
@@ -4792,7 +5862,7 @@ export declare class RestApi {
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json, media_too_large. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 409 Conflict: upload_missing, upload_content_type_mismatch. 422 Unprocessable Entity: media_rejected. 500 Internal Server Error: internal_error.
      */
     postStudiosStudioIdAppsAppIdMediaComplete(input: PostStudiosStudioIdAppsAppIdMediaCompleteOperationInput): Promise<null>;
     /**
@@ -4806,13 +5876,23 @@ export declare class RestApi {
      */
     patchStudiosStudioIdAppsAppIdMediaOrder(input: PatchStudiosStudioIdAppsAppIdMediaOrderOperationInput): Promise<null>;
     /**
-     * Bind an app's official community
+     * Renew part upload URLs
      *
-     * Makes a chat community the app's official community: the one players join when they sign in from the game. The caller needs app.edit, and the community must be owned by the caller or by the studio. An app's official community is set once: sending the community it already has answers 200 and changes nothing, and a different one is a 409. A community is official for one app at most.
+     * Signs fresh URLs for parts of a video's multipart upload, for a browser whose part upload was refused because its URL expired
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 The caller may not edit the app, or the community is not the caller's or the studio's: forbidden. 404 The app is not the studio's, or the community does not exist: resource_not_found. 409 The app has a different official community, or the community is another app's: resource_already_exists. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: resource_not_found. 409 Conflict: upload_missing. 500 Internal Server Error: internal_error.
+     */
+    postStudiosStudioIdAppsAppIdMediaParts(input: PostStudiosStudioIdAppsAppIdMediaPartsOperationInput): Promise<RenewAppMediaPartsResponse | null>;
+    /**
+     * Bind an app's official community
+     *
+     * Makes a chat community the app's official community: the one players join when they sign in from the game. Only the studio owner may bind one, the game must be approved or published, and the community must be owned by the studio. An app's official community is set once: sending the community it already has answers 200 and changes nothing, and a different one is a 409. A community is official for one app at most.
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 The caller is not the studio owner, or the community is not the studio's: forbidden. 404 The app is not the studio's, or the community does not exist: resource_not_found. 409 The app is not approved yet, has a different official community, the community is another app's, or it is private or invite only: official_community_must_stay_public, app_not_approved. 500 Internal Server Error: internal_error.
      */
     putStudiosStudioIdAppsAppIdOfficialCommunity(input: PutStudiosStudioIdAppsAppIdOfficialCommunityOperationInput): Promise<App | null>;
     /**
@@ -4902,7 +5982,7 @@ export declare class RestApi {
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 the app is not this studio's: resource_not_found. 409 the app is not a draft or rejected app: resource_already_exists. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 the app is not this studio's: resource_not_found. 409 the app is not a draft or rejected app. 500 Internal Server Error: internal_error.
      */
     postStudiosStudioIdAppsAppIdReviewSubmit(input: PostStudiosStudioIdAppsAppIdReviewSubmitOperationInput): Promise<null>;
     /**
@@ -4945,6 +6025,24 @@ export declare class RestApi {
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
      */
     deleteStudiosStudioIdAppsAppIdTags(input: DeleteStudiosStudioIdAppsAppIdTagsOperationInput): Promise<null>;
+    /**
+     * Create the studio community
+     *
+     * Creates the studio's own community, owned by the studio, with the caller as its first member. It starts with no channels. Visibility is required, as on POST /chat/communities. A studio has one: a second is a 409 while the first is live. Only the studio owner may create it.
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: studio_id_required, failed_to_decode_json, invalid_community_name, invalid_visibility, invalid_join_policy. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 409 Conflict: resource_already_exists. 500 Internal Server Error: internal_error.
+     */
+    postStudiosStudioIdCommunity(input: PostStudiosStudioIdCommunityOperationInput): Promise<CommunityResponse | null>;
+    /**
+     * List installable SDK demo templates
+     *
+     * Tags: studio.
+     *
+     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 403 Forbidden: forbidden.
+     */
+    getStudiosStudioIdDemoTemplates(input: GetStudiosStudioIdDemoTemplatesOperationInput): Promise<TemplateList | null>;
     /**
      * Get studios external links
      *
@@ -5002,7 +6100,7 @@ export declare class RestApi {
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 409 Conflict: upload_missing, upload_content_type_mismatch. 500 Internal Server Error: internal_error.
      */
     postStudiosStudioIdImagesComplete(input: PostStudiosStudioIdImagesCompleteOperationInput): Promise<Scanning | null>;
     /**
@@ -5042,7 +6140,7 @@ export declare class RestApi {
      *
      * Tags: studio.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: community_id_required, member_id_required, cannot_remove_owner. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 a member leaving a studio that does not exist: resource_not_found. 500 Internal Server Error: internal_error.
      */
     deleteStudiosStudioIdMembersMemberId(input: DeleteStudiosStudioIdMembersMemberIdOperationInput): Promise<null>;
     /**
@@ -5304,13 +6402,13 @@ export declare class RestApi {
     /**
      * List My blocked users
      *
-     * Returns a list of users the calling user has blocked
+     * Returns the users the calling user has blocked, newest first, with each one's username, display name, profile image and avatar frame.
      *
      * Tags: users.
      *
      * Error codes (open: an unlisted code is still possible): 500 Internal Server Error: internal_error.
      */
-    getUsersMeBlock(): Promise<Array<UserBlock> | null>;
+    getUsersMeBlock(): Promise<Array<BlockedUser> | null>;
     /**
      * Block User
      *
@@ -5324,7 +6422,7 @@ export declare class RestApi {
     /**
      * Disables the users account
      *
-     * This can only be done by the user for now
+     * Disables the signed-in account and signs it out of every game it has connected.
      *
      * Tags: users.
      *
@@ -5332,25 +6430,45 @@ export declare class RestApi {
      */
     putUsersMeDisable(): Promise<null>;
     /**
+     * List the emoji I own
+     *
+     * Returns the emoji packs the user owns. Standard emoji are not listed.
+     *
+     * Tags: emoji.
+     *
+     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     */
+    getUsersMeEmoji(): Promise<ListResponse | null>;
+    /**
      * Get my entitlements
      *
-     * Returns the authenticated account's active item, subscription and founder entitlements from one versioned projection snapshot. The response never contains payment-provider, billing, ledger, or source-operation identifiers.
+     * Returns the authenticated account's active item, subscription and founder entitlements, read in one statement. Every record carries source: haiven for what Haiven gave the player, game for an item a game defined or lists for access. A web bearer gets the whole account and projectionVersion. A game credential gets Haiven's records and its own game's, never another game's, and no projectionVersion. A game's answer carries revision, the first 16 hex characters of the SHA-256 of its records ordered by code, which is also the ETag, with Cache-Control: private, no-cache. A request whose If-None-Match names it answers 304 with no body. snapshot, the signed offline copy of the records, is present while the deployment's offline entitlements snapshot is on. The response never contains payment-provider, billing, ledger, or source-operation identifiers. 401 means the bearer was refused and the player must sign in again; 503 auth_unavailable means the bearer verified but the account could not be read, and the client retries. 429 rate_limited carries Retry-After in seconds.
      *
      * Tags: users, entitlements.
      *
-     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
      */
     getUsersMeEntitlements(): Promise<AccountEntitlementsResponse | null>;
     /**
      * Feedback for the current user
      *
-     * Processes feedback from the current user about the Haiven platform. **NOTE:** The total request body can be no larger than 40MB and all screenshots cannot exceed 30MB
+     * Processes feedback from the current user about the Haiven platform. **NOTE:** The total request body can be no larger than 40MB and all screenshots cannot exceed 30MB Feedback with the child_safety category is emailed to the moderation inbox instead of support, or to support when no moderation inbox is set.
      *
      * Tags: users.
      *
      * Error codes (open: an unlisted code is still possible): 500 Internal Server Error: internal_error.
      */
     postUsersMeFeedback(input: PostUsersMeFeedbackOperationInput): Promise<null>;
+    /**
+     * The games I follow
+     *
+     * The games the caller follows as store cards, newest follow first.
+     *
+     * Tags: users.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     */
+    getUsersMeFollows(input?: GetUsersMeFollowsOperationInput): Promise<AppPage | null>;
     /**
      * List My Friends
      *
@@ -5360,7 +6478,7 @@ export declare class RestApi {
      *
      * Error codes (open: an unlisted code is still possible): 500 Internal Server Error: internal_error.
      */
-    getUsersMeFriends(): Promise<Array<UserRelationship> | null>;
+    getUsersMeFriends(): Promise<Array<FriendListing> | null>;
     /**
      * List My Friend Requests
      *
@@ -5434,33 +6552,56 @@ export declare class RestApi {
     /**
      * List my connected games
      *
-     * Lists the game credentials issued to the caller in the last 30 days, newest first, at most 100, revoked and expired ones included. A game credential cannot call this route.
+     * Deprecated: a game credential issued now is stateless and has no record, so it is never listed. Lists only credentials issued before then: every live one plus at most 100 issued in the last 30 days, newest first, each with its finite expiresAt. The list empties as those expire; the route goes with them. A game credential cannot call this route.
+     *
+     * Tags: users.
+     *
+     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: internal_error.
+     * @deprecated Deprecated.
+     */
+    getUsersMeGameCredentials(): Promise<GameCredentialsResponse | null>;
+    /**
+     * Sign out of all games by integration (deprecated)
+     *
+     * Deprecated, because disconnecting one game now signs out of all of them: use POST /users/me/game-credentials/sign-out. This signs the caller out of all games, as that route does, whichever integration it names.
+     *
+     * Tags: users.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: internal_error.
+     * @deprecated Deprecated.
+     */
+    deleteUsersMeGameCredentials(input: DeleteUsersMeGameCredentialsOperationInput): Promise<null>;
+    /**
+     * Sign out of all games
+     *
+     * Ends every game credential the caller has been issued so far, on every device, and closes the game sockets they opened. It advances the account's game logout watermark, as website logout does, without ending the web session. A game can get a new credential through the login handoff afterwards. A game credential cannot call this route.
      *
      * Tags: users.
      *
      * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: internal_error.
      */
-    getUsersMeGameCredentials(): Promise<GameCredentialsResponse | null>;
+    postUsersMeGameCredentialsSignOut(): Promise<null>;
     /**
-     * Disconnect a game
+     * Sign out of all games by a legacy credential (deprecated)
      *
-     * Revokes every live game credential the caller holds for one launch integration and closes the game sockets they opened. Each login handoff issues a new credential, so this is what disconnects a game.
-     *
-     * Tags: users.
-     *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: internal_error.
-     */
-    deleteUsersMeGameCredentials(input: DeleteUsersMeGameCredentialsOperationInput): Promise<null>;
-    /**
-     * Revoke one game credential
-     *
-     * Revokes one of the caller's game credentials at once and closes the game sockets it opened. Revoking one that is already revoked or expired succeeds. The game can still get a new credential through the login handoff while the caller's web session is active.
+     * Deprecated, because one credential can no longer be revoked alone: use POST /users/me/game-credentials/sign-out. When credential_id is one of the caller's credentials issued before game credentials became stateless, this signs the caller out of all games, as that route does. Any other ID is not found. A game can get a new credential through the login handoff while the caller's web session is active.
      *
      * Tags: users.
      *
      * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 403 Forbidden: forbidden. 404 Not Found: resource_not_found. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: internal_error.
+     * @deprecated Deprecated.
      */
     deleteUsersMeGameCredentialsCredentialId(input: DeleteUsersMeGameCredentialsCredentialIdOperationInput): Promise<null>;
+    /**
+     * My game library
+     *
+     * The games the caller holds, as store cards: every game with a store page that they hold an unrevoked grant for, bought or given. A game with no access items needs no grant, so a free one is not listed. Filters match the catalog's: `tag` may repeat and matches games carrying every tag given. `sort` is `recent` (newest to join the library first, the default) or `name`.
+     *
+     * Tags: users.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     */
+    getUsersMeGames(input?: GetUsersMeGamesOperationInput): Promise<AppPage | null>;
     /**
      * Create user image
      *
@@ -5478,7 +6619,7 @@ export declare class RestApi {
      *
      * Tags: users.
      *
-     * Error codes (open: an unlisted code is still possible): 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 409 Conflict: upload_missing, upload_content_type_mismatch. 500 Internal Server Error: internal_error.
      */
     postUsersMeImagesComplete(input: PostUsersMeImagesCompleteOperationInput): Promise<Scanning | null>;
     /**
@@ -5502,6 +6643,16 @@ export declare class RestApi {
      */
     patchUsersMeInterests(input: PatchUsersMeInterestsOperationInput): Promise<Interests | null>;
     /**
+     * Get my inventory
+     *
+     * Returns the items the authenticated account holds, read in one statement: each durable item once with quantity 1, and each consumable whose balance is above zero. Every record carries source: haiven for what Haiven gave the player, game for an item a game defined or lists for access. A web bearer gets every item with its kind, and gameId on a game's item. A game credential gets Haiven's items and its own game's, never another game's, and consumeAccess on each consumable. A game's answer carries revision, the first 16 hex characters of the SHA-256 of its records ordered by ref, which is also the ETag, with Cache-Control: private, no-cache. A request whose If-None-Match names it answers 304 with no body. snapshot, the signed offline copy of the records, is present while the deployment's offline inventory snapshot is on. 401 means the bearer was refused and the player must sign in again; 503 auth_unavailable means the bearer verified but the account could not be read, and the client retries. 429 rate_limited carries Retry-After in seconds.
+     *
+     * Tags: users, inventory.
+     *
+     * Error codes (open: an unlisted code is still possible): 401 Unauthorized: unauthorized. 429 Too Many Requests: rate_limited. 500 Internal Server Error: internal_error. 503 Service Unavailable: auth_unavailable.
+     */
+    getUsersMeInventory(): Promise<InventoryResponse | null>;
+    /**
      * Get User Invites
      *
      * Returns all active invites targeted at the current user
@@ -5524,7 +6675,7 @@ export declare class RestApi {
     /**
      * Change current user password
      *
-     * Allows current user only to change their password. Every other session the user has is ended; the one making the request stays signed in.
+     * Allows current user only to change their password. Every other session the user has is ended; the one making the request stays signed in. Every game the account has connected is signed out.
      *
      * Tags: users.
      *
@@ -5568,7 +6719,7 @@ export declare class RestApi {
      *
      * Tags: users.
      *
-     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 500 Internal Server Error: internal_error.
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 403 Forbidden: emoji_not_owned. 500 Internal Server Error: internal_error.
      */
     postUsersMePresenceStatus(input: PostUsersMePresenceStatusOperationInput): Promise<Status | null>;
     /**
@@ -5634,7 +6785,7 @@ export declare class RestApi {
     /**
      * Get my subscriber-reward eligibility
      *
-     * Returns whether the authenticated account may receive subscriber rewards, and the statuses games may see, read from the same versioned entitlement projection as GET /users/me/entitlements. A status such as founder does not make an account eligible; statuses report it separately. statuses[].code is an open vocabulary: a client keeps working when a code it does not know appears. A game branches on eligible or basis, never on a subscription product code. The route is on the game credential route list: it takes a game credential, and a web bearer only where the deployment allows one on game routes (development and sandbox); elsewhere a web bearer answers 403 forbidden.
+     * Returns whether the authenticated account may receive subscriber rewards, and the statuses games may see, read from the same versioned entitlement projection as GET /users/me/entitlements. A status such as founder does not make an account eligible; statuses report it separately. statuses[].code is an open vocabulary: a client keeps working when a code it does not know appears. A game branches on eligible or basis, never on a subscription product code. The route is on the game credential route list: it takes a game credential, and a web bearer only where the deployment allows one on game routes (development and sandbox); elsewhere a web bearer answers 403 forbidden. projectionVersion is left out of the answer to a game credential.
      *
      * Tags: users, rewards.
      *
@@ -5664,7 +6815,7 @@ export declare class RestApi {
     /**
      * End one session
      *
-     * Ends a single session by id, revoking its refresh token. A session id that is not the caller's reports as not found. Ending the session the request was made from also clears the caller's refresh cookie.
+     * Ends a single session by id, revoking its refresh token, and signs the account out of every game it has connected so far. A session id that is not the caller's reports as not found. Ending the session the request was made from also clears the caller's refresh cookie.
      *
      * Tags: users.
      *
@@ -5742,11 +6893,21 @@ export declare class RestApi {
      */
     postUsersMeUnblockUserId(input: PostUsersMeUnblockUserIdOperationInput): Promise<null>;
     /**
+     * My wishlist
+     *
+     * The caller's wishlist as store cards, newest addition first.
+     *
+     * Tags: users.
+     *
+     * Error codes (open: an unlisted code is still possible): 400 Bad Request: bad_request, failed_to_decode_json. 401 Unauthorized: unauthorized. 500 Internal Server Error: internal_error.
+     */
+    getUsersMeWishlist(input?: GetUsersMeWishlistOperationInput): Promise<AppPage | null>;
+    /**
      * Establish WebSocket Connection
      *
-     * Upgrade the connection to a WebSocket hub. Clients should connect using `wss://haiven.gg/v0/ws` and a documented surface-major subprotocol.
+     * Upgrade the connection to a WebSocket hub. Clients should connect using `wss://haiven.gg/v0/ws` and a documented surface-major subprotocol. A page on another origin also sends `integration_id`, the public launch integration id whose stored web origins include that page. Same-host and empty Origin need no integration id. Listed origins are exact; a wildcard is ignored.
      *
      * Tags: websocket.
      */
-    getWs(): Promise<null>;
+    getWs(input?: GetWsOperationInput): Promise<null>;
 }

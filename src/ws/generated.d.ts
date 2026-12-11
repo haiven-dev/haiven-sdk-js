@@ -1,6 +1,6 @@
 // Generated from the public Haiven gaming WebSocket API v0 AsyncAPI
 // description. Do not edit by hand.
-import type { AccountIdentityLinkFailedV0, AccountIdentityLinkedV0, AgegateUpdatedV0, ChatActiveChannelV0, ChatChannelV0, ChatCommunityDeletedV0, ChatCommunityMemberV0, ChatCommunityUpdateV0, ChatDmV0, ChatEditRequestV0, ChatMessageModeratedV0, ChatMessageSubmissionV0, ChatMessageV0, ChatSendRequestV0, ChatTypingV0, EntitlementsUpdatedV0, FriendRelationshipV0, FriendRemovedV0, FriendRequestV0, MotdV0, NotificationDeleteV0, NotificationGetRequestV0, NotificationListV0, NotificationReadRequestV0, NotificationUpdateRequestV0, NotificationV0, P2pIceServersReplyV0, P2pSignalAckEventV0, P2pSignalAckV0, P2pSignalReceivedV0, P2pSignalV0, PresenceV0, SessionClosedV0, SessionMemberJoinedV0, SessionMemberLeftV0, SessionPeerConnectedV0, SessionResumeReplyV0, SessionResumeRequestV0, SessionUpdatedV0 } from "../generated/contracts/index.js";
+import type { V0 } from "../generated/contracts/index.js";
 import type { ClientFrame } from "./protocol.js";
 /** Every wire type the generated surface names. The set stays open: see WsEventRouter.dispatch. */
 export declare const WsTypes: {
@@ -16,6 +16,8 @@ export declare const WsTypes: {
     readonly ChatChannelActive: "chat.channel.active";
     /** `chat.channel.deleted`: a server event. */
     readonly ChatChannelDeleted: "chat.channel.deleted";
+    /** `chat.channel.removed`: a server event. */
+    readonly ChatChannelRemoved: "chat.channel.removed";
     /** `chat.channel.updated`: a server event. */
     readonly ChatChannelUpdated: "chat.channel.updated";
     /** `chat.community.deleted`: a server event. */
@@ -38,6 +40,8 @@ export declare const WsTypes: {
     readonly ChatMessageDeleted: "chat.message.deleted";
     /** `chat.message.moderated`: a server event. */
     readonly ChatMessageModerated: "chat.message.moderated";
+    /** `chat.message.reaction`: a server event. */
+    readonly ChatMessageReaction: "chat.message.reaction";
     /** `chat.message.updated`: a server event. */
     readonly ChatMessageUpdated: "chat.message.updated";
     /** `chat.send`: a client request, the reply to a request. */
@@ -97,110 +101,112 @@ export declare const WsTypes: {
 };
 /** Server events by wire type, with the payload the description binds to each. */
 export type WsEventPayloads = {
-    "account.identity.link.failed": AccountIdentityLinkFailedV0;
-    "account.identity.linked": AccountIdentityLinkedV0;
-    "agegate.updated": AgegateUpdatedV0;
-    "chat.channel": ChatChannelV0;
-    "chat.channel.deleted": ChatChannelV0;
-    "chat.channel.updated": ChatChannelV0;
-    "chat.community.deleted": ChatCommunityDeletedV0;
-    "chat.community.member.joined": ChatCommunityMemberV0;
-    "chat.community.member.left": ChatCommunityMemberV0;
-    "chat.community.updated": ChatCommunityUpdateV0;
-    "chat.dm.left": ChatDmV0;
-    "chat.dm.new": ChatDmV0;
-    "chat.message": ChatMessageV0;
-    "chat.message.deleted": ChatMessageV0;
-    "chat.message.moderated": ChatMessageModeratedV0;
-    "chat.message.updated": ChatMessageV0;
-    "chat.typing": ChatTypingV0;
-    "entitlements.updated": EntitlementsUpdatedV0;
-    "friends.removed": FriendRemovedV0;
-    "friends.request.accepted": FriendRelationshipV0;
-    "friends.request.new": FriendRequestV0;
-    "motd": MotdV0;
-    "notifications.delete": NotificationDeleteV0;
-    "notifications.new": NotificationV0;
-    "p2p.signal.ack": P2pSignalAckEventV0;
-    "p2p.signal.received": P2pSignalReceivedV0;
-    "presence.updated": PresenceV0;
-    "session.closed": SessionClosedV0;
-    "session.member.joined": SessionMemberJoinedV0;
-    "session.member.left": SessionMemberLeftV0;
-    "session.updated": SessionUpdatedV0;
+    "account.identity.link.failed": V0.AccountIdentityLinkFailed;
+    "account.identity.linked": V0.AccountIdentityLinked;
+    "agegate.updated": V0.AgegateUpdated;
+    "chat.channel": V0.ChatChannel;
+    "chat.channel.deleted": V0.ChatChannel;
+    "chat.channel.removed": V0.ChatChannelRemoved;
+    "chat.channel.updated": V0.ChatChannel;
+    "chat.community.deleted": V0.ChatCommunityDeleted;
+    "chat.community.member.joined": V0.ChatCommunityMember;
+    "chat.community.member.left": V0.ChatCommunityMember;
+    "chat.community.updated": V0.ChatCommunityUpdate;
+    "chat.dm.left": V0.ChatDm;
+    "chat.dm.new": V0.ChatDm;
+    "chat.message": V0.ChatMessage;
+    "chat.message.deleted": V0.ChatMessage;
+    "chat.message.moderated": V0.ChatMessageModerated;
+    "chat.message.reaction": V0.ChatMessageReaction;
+    "chat.message.updated": V0.ChatMessage;
+    "chat.typing": V0.ChatTyping;
+    "entitlements.updated": V0.EntitlementsUpdated;
+    "friends.removed": V0.FriendRemoved;
+    "friends.request.accepted": V0.FriendRelationship;
+    "friends.request.new": V0.FriendRequest;
+    "motd": V0.Motd;
+    "notifications.delete": V0.NotificationDelete;
+    "notifications.new": V0.Notification;
+    "p2p.signal.ack": V0.P2pSignalAckEvent;
+    "p2p.signal.received": V0.P2pSignalReceived;
+    "presence.updated": V0.Presence;
+    "session.closed": V0.SessionClosed;
+    "session.member.joined": V0.SessionMemberJoined;
+    "session.member.left": V0.SessionMemberLeft;
+    "session.updated": V0.SessionUpdated;
 };
 export type WsEventType = keyof WsEventPayloads;
 /** Client requests by wire type: the payload sent, the reply type, and the reply payload. */
 export type WsRequests = {
     "chat.channel.active": {
-        payload: ChatActiveChannelV0;
+        payload: V0.ChatActiveChannel;
         replyType: never;
         reply: undefined;
     };
     "chat.edit": {
-        payload: ChatEditRequestV0;
+        payload: V0.ChatEditRequest;
         replyType: "chat.edit";
-        reply: ChatMessageSubmissionV0;
+        reply: V0.ChatMessageSubmission;
     };
     "chat.send": {
-        payload: ChatSendRequestV0;
+        payload: V0.ChatSendRequest;
         replyType: "chat.send";
-        reply: ChatMessageSubmissionV0;
+        reply: V0.ChatMessageSubmission;
     };
     "chat.typing": {
-        payload: ChatTypingV0;
+        payload: V0.ChatTyping;
         replyType: never;
         reply: undefined;
     };
     "notifications.get": {
-        payload: NotificationGetRequestV0;
+        payload: V0.NotificationGetRequest;
         replyType: "notifications.get";
-        reply: NotificationV0;
+        reply: V0.Notification;
     };
     "notifications.list": {
         payload: undefined;
         replyType: "notifications.list";
-        reply: NotificationListV0;
+        reply: V0.NotificationList;
     };
     "notifications.list.unread": {
         payload: undefined;
         replyType: "notifications.list.unread";
-        reply: NotificationListV0;
+        reply: V0.NotificationList;
     };
     "notifications.read": {
-        payload: NotificationReadRequestV0;
+        payload: V0.NotificationReadRequest;
         replyType: "notifications.read";
         reply: undefined;
     };
     "notifications.update": {
-        payload: NotificationUpdateRequestV0;
+        payload: V0.NotificationUpdateRequest;
         replyType: "notifications.update";
-        reply: NotificationV0;
+        reply: V0.Notification;
     };
     "p2p.ice.servers": {
         payload: undefined;
         replyType: "p2p.ice.servers";
-        reply: P2pIceServersReplyV0;
+        reply: V0.P2pIceServersReply;
     };
     "p2p.signal": {
-        payload: P2pSignalV0;
+        payload: V0.P2pSignal;
         replyType: "p2p.signal";
         reply: undefined;
     };
     "p2p.signal.ack": {
-        payload: P2pSignalAckV0;
+        payload: V0.P2pSignalAck;
         replyType: "p2p.signal.ack";
         reply: undefined;
     };
     "session.peer.connected": {
-        payload: SessionPeerConnectedV0;
+        payload: V0.SessionPeerConnected;
         replyType: "session.peer.connected";
         reply: undefined;
     };
     "session.resume": {
-        payload: SessionResumeRequestV0;
+        payload: V0.SessionResumeRequest;
         replyType: "session.resume";
-        reply: SessionResumeReplyV0;
+        reply: V0.SessionResumeReply;
     };
     "ping": {
         payload: undefined;
@@ -231,23 +237,23 @@ export declare class WsApi {
      *
      * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, not_channel_member.
      */
-    chatChannelActive(payload: ChatActiveChannelV0): ClientFrame;
+    chatChannelActive(payload: V0.ChatActiveChannel): ClientFrame;
     /**
-     * Sends `chat.edit`. Answered by `chat.edit` (ChatMessageSubmissionV0), or refused with an error code. Fans out `chat.message.updated`.
+     * Sends `chat.edit`. Answered by `chat.edit` (V0.ChatMessageSubmission), or refused with an error code. Fans out `chat.message.updated`.
      *
      * Schema: chat-edit-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, message_not_found.
+     * Error codes (open: an unlisted code is still possible): emoji_not_owned, forbidden, internal_error, invalid_emoji, invalid_payload, message_not_found.
      */
-    chatEdit(payload: ChatEditRequestV0): ClientFrame;
+    chatEdit(payload: V0.ChatEditRequest): ClientFrame;
     /**
-     * Sends `chat.send`. Answered by `chat.send` (ChatMessageSubmissionV0), or refused with an error code. Fans out `chat.message`.
+     * Sends `chat.send`. Answered by `chat.send` (V0.ChatMessageSubmission), or refused with an error code. Fans out `chat.message`.
      *
      * Schema: chat-send-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, forbidden, internal_error, invalid_channel_id, invalid_parent_message_id, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, emoji_not_owned, forbidden, internal_error, invalid_channel_id, invalid_emoji, invalid_parent_message_id, invalid_payload, not_channel_member.
      */
-    chatSend(payload: ChatSendRequestV0): ClientFrame;
+    chatSend(payload: V0.ChatSendRequest): ClientFrame;
     /**
      * Sends `chat.typing`. Answered only when refused, with an error code. Fans out `chat.typing`.
      *
@@ -255,23 +261,23 @@ export declare class WsApi {
      *
      * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, not_channel_member.
      */
-    chatTyping(payload: ChatTypingV0): ClientFrame;
+    chatTyping(payload: V0.ChatTyping): ClientFrame;
     /**
-     * Sends `notifications.get`. Answered by `notifications.get` (NotificationV0), or refused with an error code.
+     * Sends `notifications.get`. Answered by `notifications.get` (V0.Notification), or refused with an error code.
      *
      * Schema: notification-get-request/v0
      *
      * Error codes (open: an unlisted code is still possible): db_failed, internal_error, invalid_payload.
      */
-    notificationsGet(payload: NotificationGetRequestV0): ClientFrame;
+    notificationsGet(payload: V0.NotificationGetRequest): ClientFrame;
     /**
-     * Sends `notifications.list`. Answered by `notifications.list` (NotificationListV0), or refused with an error code.
+     * Sends `notifications.list`. Answered by `notifications.list` (V0.NotificationList), or refused with an error code.
      *
      * Error codes (open: an unlisted code is still possible): db_failed, internal_error, invalid_payload.
      */
     notificationsList(): ClientFrame;
     /**
-     * Sends `notifications.list.unread`. Answered by `notifications.list.unread` (NotificationListV0), or refused with an error code.
+     * Sends `notifications.list.unread`. Answered by `notifications.list.unread` (V0.NotificationList), or refused with an error code.
      *
      * Error codes (open: an unlisted code is still possible): db_failed, internal_error, invalid_payload.
      */
@@ -283,17 +289,17 @@ export declare class WsApi {
      *
      * Error codes (open: an unlisted code is still possible): db_failed, internal_error, invalid_payload.
      */
-    notificationsRead(payload: NotificationReadRequestV0): ClientFrame;
+    notificationsRead(payload: V0.NotificationReadRequest): ClientFrame;
     /**
-     * Sends `notifications.update`. Answered by `notifications.update` (NotificationV0), or refused with an error code.
+     * Sends `notifications.update`. Answered by `notifications.update` (V0.Notification), or refused with an error code.
      *
      * Schema: notification-update-request/v0
      *
      * Error codes (open: an unlisted code is still possible): db_failed, internal_error, invalid_payload.
      */
-    notificationsUpdate(payload: NotificationUpdateRequestV0): ClientFrame;
+    notificationsUpdate(payload: V0.NotificationUpdateRequest): ClientFrame;
     /**
-     * Sends `p2p.ice.servers`. Answered by `p2p.ice.servers` (P2pIceServersReplyV0), or refused with an error code.
+     * Sends `p2p.ice.servers`. Answered by `p2p.ice.servers` (V0.P2pIceServersReply), or refused with an error code.
      *
      * Error codes (open: an unlisted code is still possible): internal_error, rate_limited, relay_unavailable, session_not_found.
      */
@@ -305,7 +311,7 @@ export declare class WsApi {
      *
      * Error codes (open: an unlisted code is still possible): internal_error, invalid_payload, peer_not_in_session, rate_limited, session_not_found.
      */
-    p2pSignal(payload: P2pSignalV0): ClientFrame;
+    p2pSignal(payload: V0.P2pSignal): ClientFrame;
     /**
      * Sends `p2p.signal.ack`. Answered by `p2p.signal.ack`, or refused with an error code. Fans out `p2p.signal.ack`.
      *
@@ -313,7 +319,7 @@ export declare class WsApi {
      *
      * Error codes (open: an unlisted code is still possible): internal_error, invalid_payload, peer_not_in_session, rate_limited, session_not_found.
      */
-    p2pSignalAck(payload: P2pSignalAckV0): ClientFrame;
+    p2pSignalAck(payload: V0.P2pSignalAck): ClientFrame;
     /**
      * Sends `session.peer.connected`. Answered by `session.peer.connected`, or refused with an error code.
      *
@@ -321,15 +327,15 @@ export declare class WsApi {
      *
      * Error codes (open: an unlisted code is still possible): internal_error, invalid_payload, rate_limited, session_not_found.
      */
-    sessionPeerConnected(payload: SessionPeerConnectedV0): ClientFrame;
+    sessionPeerConnected(payload: V0.SessionPeerConnected): ClientFrame;
     /**
-     * Sends `session.resume`. Answered by `session.resume` (SessionResumeReplyV0), or refused with an error code.
+     * Sends `session.resume`. Answered by `session.resume` (V0.SessionResumeReply), or refused with an error code.
      *
      * Schema: session-resume-request/v0
      *
      * Error codes (open: an unlisted code is still possible): internal_error, invalid_payload, rate_limited, session_not_found.
      */
-    sessionResume(payload: SessionResumeRequestV0): ClientFrame;
+    sessionResume(payload: V0.SessionResumeRequest): ClientFrame;
     /**
      * Sends `ping`. Answered by `pong`, or refused with an error code.
      *
@@ -351,187 +357,199 @@ export declare class WsEventRouter {
     /** Subscribes to one event type; returns the unsubscribe. */
     on<T extends WsEventType>(type: T, handler: WsEventHandler<T>): () => void;
     /**
-     * `account.identity.link.failed`, carrying AccountIdentityLinkFailedV0.
+     * `account.identity.link.failed`, carrying V0.AccountIdentityLinkFailed.
      *
      * Schema: account-identity-link-failed/v0
      */
     onAccountIdentityLinkFailed(handler: WsEventHandler<"account.identity.link.failed">): () => void;
     /**
-     * `account.identity.linked`, carrying AccountIdentityLinkedV0.
+     * `account.identity.linked`, carrying V0.AccountIdentityLinked.
      *
      * Schema: account-identity-linked/v0
      */
     onAccountIdentityLinked(handler: WsEventHandler<"account.identity.linked">): () => void;
     /**
-     * `agegate.updated`, carrying AgegateUpdatedV0.
+     * `agegate.updated`, carrying V0.AgegateUpdated.
      *
      * Schema: agegate-updated/v0
      */
     onAgegateUpdated(handler: WsEventHandler<"agegate.updated">): () => void;
     /**
-     * `chat.channel`, carrying ChatChannelV0.
+     * `chat.channel`, carrying V0.ChatChannel.
      *
      * Schema: chat-channel/v0
      */
     onChatChannel(handler: WsEventHandler<"chat.channel">): () => void;
     /**
-     * `chat.channel.deleted`, carrying ChatChannelV0.
+     * `chat.channel.deleted`, carrying V0.ChatChannel.
      *
      * Schema: chat-channel/v0
      */
     onChatChannelDeleted(handler: WsEventHandler<"chat.channel.deleted">): () => void;
     /**
-     * `chat.channel.updated`, carrying ChatChannelV0.
+     * `chat.channel.removed`, carrying V0.ChatChannelRemoved.
+     *
+     * Schema: chat-channel-removed/v0
+     */
+    onChatChannelRemoved(handler: WsEventHandler<"chat.channel.removed">): () => void;
+    /**
+     * `chat.channel.updated`, carrying V0.ChatChannel.
      *
      * Schema: chat-channel/v0
      */
     onChatChannelUpdated(handler: WsEventHandler<"chat.channel.updated">): () => void;
     /**
-     * `chat.community.deleted`, carrying ChatCommunityDeletedV0.
+     * `chat.community.deleted`, carrying V0.ChatCommunityDeleted.
      *
      * Schema: chat-community-deleted/v0
      */
     onChatCommunityDeleted(handler: WsEventHandler<"chat.community.deleted">): () => void;
     /**
-     * `chat.community.member.joined`, carrying ChatCommunityMemberV0.
+     * `chat.community.member.joined`, carrying V0.ChatCommunityMember.
      *
      * Schema: chat-community-member/v0
      */
     onChatCommunityMemberJoined(handler: WsEventHandler<"chat.community.member.joined">): () => void;
     /**
-     * `chat.community.member.left`, carrying ChatCommunityMemberV0.
+     * `chat.community.member.left`, carrying V0.ChatCommunityMember.
      *
      * Schema: chat-community-member/v0
      */
     onChatCommunityMemberLeft(handler: WsEventHandler<"chat.community.member.left">): () => void;
     /**
-     * `chat.community.updated`, carrying ChatCommunityUpdateV0.
+     * `chat.community.updated`, carrying V0.ChatCommunityUpdate.
      *
      * Schema: chat-community-update/v0
      */
     onChatCommunityUpdated(handler: WsEventHandler<"chat.community.updated">): () => void;
     /**
-     * `chat.dm.left`, carrying ChatDmV0.
+     * `chat.dm.left`, carrying V0.ChatDm.
      *
      * Schema: chat-dm/v0
      */
     onChatDmLeft(handler: WsEventHandler<"chat.dm.left">): () => void;
     /**
-     * `chat.dm.new`, carrying ChatDmV0.
+     * `chat.dm.new`, carrying V0.ChatDm.
      *
      * Schema: chat-dm/v0
      */
     onChatDmNew(handler: WsEventHandler<"chat.dm.new">): () => void;
     /**
-     * `chat.message`, carrying ChatMessageV0.
+     * `chat.message`, carrying V0.ChatMessage.
      *
      * Schema: chat-message/v0
      */
     onChatMessage(handler: WsEventHandler<"chat.message">): () => void;
     /**
-     * `chat.message.deleted`, carrying ChatMessageV0.
+     * `chat.message.deleted`, carrying V0.ChatMessage.
      *
      * Schema: chat-message/v0
      */
     onChatMessageDeleted(handler: WsEventHandler<"chat.message.deleted">): () => void;
     /**
-     * `chat.message.moderated`, carrying ChatMessageModeratedV0.
+     * `chat.message.moderated`, carrying V0.ChatMessageModerated.
      *
      * Schema: chat-message-moderated/v0
      */
     onChatMessageModerated(handler: WsEventHandler<"chat.message.moderated">): () => void;
     /**
-     * `chat.message.updated`, carrying ChatMessageV0.
+     * `chat.message.reaction`, carrying V0.ChatMessageReaction.
+     *
+     * Schema: chat-message-reaction/v0
+     */
+    onChatMessageReaction(handler: WsEventHandler<"chat.message.reaction">): () => void;
+    /**
+     * `chat.message.updated`, carrying V0.ChatMessage.
      *
      * Schema: chat-message/v0
      */
     onChatMessageUpdated(handler: WsEventHandler<"chat.message.updated">): () => void;
     /**
-     * `chat.typing`, carrying ChatTypingV0.
+     * `chat.typing`, carrying V0.ChatTyping.
      *
      * Schema: chat-typing/v0
      */
     onChatTyping(handler: WsEventHandler<"chat.typing">): () => void;
     /**
-     * `entitlements.updated`, carrying EntitlementsUpdatedV0.
+     * `entitlements.updated`, carrying V0.EntitlementsUpdated.
      *
      * Schema: entitlements-updated/v0
      */
     onEntitlementsUpdated(handler: WsEventHandler<"entitlements.updated">): () => void;
     /**
-     * `friends.removed`, carrying FriendRemovedV0.
+     * `friends.removed`, carrying V0.FriendRemoved.
      *
      * Schema: friend-removed/v0
      */
     onFriendsRemoved(handler: WsEventHandler<"friends.removed">): () => void;
     /**
-     * `friends.request.accepted`, carrying FriendRelationshipV0.
+     * `friends.request.accepted`, carrying V0.FriendRelationship.
      *
      * Schema: friend-relationship/v0
      */
     onFriendsRequestAccepted(handler: WsEventHandler<"friends.request.accepted">): () => void;
     /**
-     * `friends.request.new`, carrying FriendRequestV0.
+     * `friends.request.new`, carrying V0.FriendRequest.
      *
      * Schema: friend-request/v0
      */
     onFriendsRequestNew(handler: WsEventHandler<"friends.request.new">): () => void;
     /**
-     * `motd`, carrying MotdV0.
+     * `motd`, carrying V0.Motd.
      *
      * Schema: motd/v0
      */
     onMotd(handler: WsEventHandler<"motd">): () => void;
     /**
-     * `notifications.delete`, carrying NotificationDeleteV0.
+     * `notifications.delete`, carrying V0.NotificationDelete.
      *
      * Schema: notification-delete/v0
      */
     onNotificationsDelete(handler: WsEventHandler<"notifications.delete">): () => void;
     /**
-     * `notifications.new`, carrying NotificationV0.
+     * `notifications.new`, carrying V0.Notification.
      *
      * Schema: notification/v0
      */
     onNotificationsNew(handler: WsEventHandler<"notifications.new">): () => void;
     /**
-     * `p2p.signal.ack`, carrying P2pSignalAckEventV0.
+     * `p2p.signal.ack`, carrying V0.P2pSignalAckEvent.
      *
      * Schema: p2p-signal-ack-event/v0
      */
     onP2pSignalAck(handler: WsEventHandler<"p2p.signal.ack">): () => void;
     /**
-     * `p2p.signal.received`, carrying P2pSignalReceivedV0.
+     * `p2p.signal.received`, carrying V0.P2pSignalReceived.
      *
      * Schema: p2p-signal-received/v0
      */
     onP2pSignalReceived(handler: WsEventHandler<"p2p.signal.received">): () => void;
     /**
-     * `presence.updated`, carrying PresenceV0.
+     * `presence.updated`, carrying V0.Presence.
      *
      * Schema: presence/v0
      */
     onPresenceUpdated(handler: WsEventHandler<"presence.updated">): () => void;
     /**
-     * `session.closed`, carrying SessionClosedV0.
+     * `session.closed`, carrying V0.SessionClosed.
      *
      * Schema: session-closed/v0
      */
     onSessionClosed(handler: WsEventHandler<"session.closed">): () => void;
     /**
-     * `session.member.joined`, carrying SessionMemberJoinedV0.
+     * `session.member.joined`, carrying V0.SessionMemberJoined.
      *
      * Schema: session-member-joined/v0
      */
     onSessionMemberJoined(handler: WsEventHandler<"session.member.joined">): () => void;
     /**
-     * `session.member.left`, carrying SessionMemberLeftV0.
+     * `session.member.left`, carrying V0.SessionMemberLeft.
      *
      * Schema: session-member-left/v0
      */
     onSessionMemberLeft(handler: WsEventHandler<"session.member.left">): () => void;
     /**
-     * `session.updated`, carrying SessionUpdatedV0.
+     * `session.updated`, carrying V0.SessionUpdated.
      *
      * Schema: session-updated/v0
      */

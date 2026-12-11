@@ -4,6 +4,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { RestClient, RestError } from "../src/rest/client.js";
 import { findPlayerStatus, founderStatus, getGameAccess } from "../src/player-access.js";
+import { RestApi } from "../src/rest/generated.js";
 import { RewardClaims, RewardClaimSessionChangedError, confirmReward, formatUuidV7, grantReward, memoryRewardClaimStore, newUuidV7, rewardConfirmation, } from "../src/rewards.js";
 import { ERROR_CODE } from "../src/vocabulary.js";
 import { OpenCodec } from "../src/wire/code.js";
@@ -43,6 +44,7 @@ function server(replies) {
             return await next;
         },
         tokens: { read: () => "access-1", write: () => { } },
+        environmentId: "100427-k3f9x2m7q4wd",
     });
     return { api: client.endpoints, sent, claimIds: () => sent.map((request) => JSON.parse(request.body ?? "{}").claimId) };
 }
@@ -64,12 +66,18 @@ describe("reward claims", () => {
             respond(204),
             refusal(503, "auth_backend_changed"),
         ]);
-        assert.equal((await getGameAccess(api, 42))?.access, true);
-        assert.equal(sent[0]?.url, "https://api.example/v0/games/42/access");
-        assert.equal(await getGameAccess(api, 42), null, "a successful no-body reply stays null");
-        const error = await getGameAccess(api, 42).catch((failure) => failure);
+        assert.equal((await getGameAccess(api))?.access, true);
+        assert.equal(sent[0]?.url, "https://api.example/v0/games/100427/access");
+        assert.equal(await getGameAccess(api), null, "a successful no-body reply stays null");
+        const error = await getGameAccess(api).catch((failure) => failure);
         assert.ok(error instanceof RestError);
         assert.equal(error.code?.value, "auth_backend_changed", "an unlisted error code stays open");
+        const unbound = new RestApi({ request: async () => assert.fail("nothing is sent"), url: (path) => path });
+        await assert.rejects(getGameAccess(unbound), /environment id/, "no environment id rejects before sending");
+        for (const environmentId of ["boss-room", "100427-K3F9X2M7Q4WD", "012345-k3f9x2m7q4wd", "100427-k3f9x2m7q4w"]) {
+            const refused = new RestApi({ request: async () => assert.fail("nothing is sent"), url: (path) => path }, environmentId);
+            await assert.rejects(getGameAccess(refused), /environment id/, `${environmentId} is not an environment id`);
+        }
         const eligibility = {
             eligible: false,
             statuses: [

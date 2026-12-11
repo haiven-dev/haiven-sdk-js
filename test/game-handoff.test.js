@@ -159,8 +159,8 @@ describe("the TypeScript game-login handoff", () => {
         await assert.rejects(coordinator.complete(callback(start.state)), HandoffError);
         assert.equal(requests.length, 1, "a replay is rejected without a second exchange");
     });
-    it("clears and re-handoffs for expiry, REST 401, and WebSocket expiry", async () => {
-        for (const reason of ["expired", "rest-401", "ws-expired"]) {
+    it("clears and re-handoffs for expiry, REST 401, WebSocket expiry, revocation, and refusal", async () => {
+        for (const reason of ["expired", "rest-401", "ws-expired", "credential-revoked", "credential-refused"]) {
             const opened = [];
             const { client, tokens } = clientHarness();
             const coordinator = client.createHandoff({
@@ -334,6 +334,40 @@ describe("the TypeScript durable game credential", () => {
             assert.equal(tokens.read(), "old-access");
         }
     });
+    it("starts by resuming, and opens the browser only when nothing valid is saved", async () => {
+        const saved = savedTokenStore({ token: "saved-access", expiresAt: null });
+        const resumed = resumeHarness(saved);
+        assert.deepEqual(await resumed.coordinator.start(), {
+            accessToken: "saved-access",
+            tokenType: "Bearer",
+            expiresAt: null,
+        });
+        assert.equal(resumed.opened.length, 0);
+        const fresh = resumeHarness(savedTokenStore(null));
+        assert.equal(await fresh.coordinator.start(), null);
+        assert.equal(fresh.opened.length, 1);
+    });
+    it("refuses start when the host has no launcher and stores no transaction", async () => {
+        const puts = [];
+        const { client } = clientHarness();
+        const coordinator = client.createHandoff({
+            entryUrl: ENTRY,
+            integrationId: "example-game",
+            redirectUrl: REDIRECT,
+            now: () => NOW,
+            host: nodeHandoffHost({
+                transactions: {
+                    put: (transaction) => {
+                        puts.push(transaction.state);
+                    },
+                    take: () => null,
+                    remove: () => undefined,
+                },
+            }),
+        });
+        await assert.rejects(coordinator.start(), /beginLogin/);
+        assert.deepEqual(puts, []);
+    });
     it("reuses a saved credential at start instead of opening the browser", async () => {
         for (const expiresAt of [null, NOW + 60_000]) {
             const tokens = savedTokenStore({ token: "saved-access", expiresAt });
@@ -459,7 +493,9 @@ describe("the browser, Node, and React Native host profiles", () => {
             assert.equal(requests.at(-1)?.headers.Authorization, "Bearer handoff-access");
             socket.expireSession();
             session.send("chat.message.send", { content: "after handoff" });
-            assert.deepEqual(socket.sent.filter((frame) => frame.type === "auth").map((frame) => frame.payload), ["old-access", "handoff-access"]);
+            assert.deepEqual(socket.sent
+                .filter((frame) => frame.type === "auth")
+                .map((frame) => frame.payload.token), ["old-access", "handoff-access"]);
         });
     }
 });

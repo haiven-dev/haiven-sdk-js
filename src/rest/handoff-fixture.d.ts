@@ -7,10 +7,11 @@ type Verifier = {
     value: string;
     challenge: string;
 };
+/** `expires_in` is null for a durable credential, which has no fixed expiry. */
 type Credential = {
     access_token: string;
     token_type: string;
-    expires_in: number;
+    expires_in: number | null;
 };
 export type HandoffFixtureDefinition = {
     now: string;
@@ -47,6 +48,8 @@ export declare class HandoffFixture {
     private readonly codes;
     constructor(definition: HandoffFixtureDefinition);
     advance(seconds: number): void;
+    /** The fixture clock, in Unix milliseconds. */
+    now(): number;
     credential(name: string): Credential;
     integration(name: string): Integration;
     redirect(name: string): string;
@@ -57,6 +60,7 @@ export declare class HandoffFixture {
     private create;
     private exchange;
     private authorizedCredential;
+    /** Seconds left on a credential, or `Infinity` for a durable one. */
     private remainingSeconds;
     private findIntegration;
     private jsonBody;

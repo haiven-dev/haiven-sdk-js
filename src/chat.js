@@ -7,8 +7,11 @@
 // `handle`. Every send carries a client message id. A send still unanswered when
 // its socket closes becomes `unconfirmed`, and the next `attach` resends it under
 // the same id, which the game service deduplicates, so a lost reply
-// never becomes a lost or doubled message. Nothing here throws on a network
-// failure: a send without a usable session is kept and resent on attach.
+// never becomes a lost or doubled message. A held message stays in the outbox
+// until `chat.message.moderated`, which the server sends only to the author with
+// the send's client message id, moves it to the new state. Nothing here throws
+// on a network failure: a send without a usable session is kept and resent on
+// attach.
 /** A moderation state minted after this build reads as held, never as visible. */
 export function outgoingStateFor(moderationState) {
     switch (moderationState) {
@@ -26,6 +29,7 @@ export class HaivenChat {
     newClientMessageId;
     options;
     messages = [];
+    listeners = [];
     // The request each in-flight send went out under, on the attached session.
     byRequestId = new Map();
     session;
@@ -78,18 +82,31 @@ export class HaivenChat {
         }
         switch (frame.type) {
             case "chat.message":
-                this.options.onMessage?.(frame.payload);
+                this.emitMessage("onMessage", frame.payload);
                 return;
             case "chat.message.updated":
-                this.options.onMessageUpdated?.(frame.payload);
+                this.emitMessage("onMessageUpdated", frame.payload);
                 return;
             case "chat.message.deleted":
-                this.options.onMessageDeleted?.(frame.payload);
+                this.emitMessage("onMessageDeleted", frame.payload);
                 return;
             case "chat.typing":
-                this.options.onTyping?.(frame.payload);
+                this.emitTyping(frame.payload);
+                return;
+            case "chat.message.moderated":
+                this.moderated(frame.payload);
                 return;
         }
+    }
+    /**
+     * Adds a listener for chat events, after the callbacks in the options.
+     * Returns the function that removes it.
+     */
+    subscribe(listener) {
+        this.listeners = [...this.listeners, listener];
+        return () => {
+            this.listeners = this.listeners.filter((existing) => existing !== listener);
+        };
     }
     /** Sends a message, or keeps it to send on the next attach. */
     send(channelId, content, parentMessageId) {
@@ -139,7 +156,10 @@ export class HaivenChat {
         if (this.activeChannel === channelId)
             this.activeChannel = undefined;
     }
-    /** Stops tracking a message, normally one in a final state. */
+    /**
+     * Stops tracking a message, normally one in a final state. `held` is not
+     * final: a forgotten held message never learns its moderation decision.
+     */
     forget(message) {
         const index = this.messages.indexOf(message);
         if (index >= 0)
@@ -189,6 +209,27 @@ export class HaivenChat {
             message.moderationState = submission.moderationState;
         this.change(message, outgoingStateFor(submission?.moderationState));
     }
+    // A later moderation decision on a message this player sent, such as a held
+    // message the moderation service allowed or blocked.
+    moderated(event) {
+        if (event === undefined)
+            return;
+        const message = this.find(event.clientMessageId, event.messageId);
+        // A refused send never became a message, so no decision applies to it.
+        if (message === undefined || message.state === "refused")
+            return;
+        if (message.messageId === undefined)
+            message.messageId = event.messageId;
+        message.moderationState = event.moderationState;
+        this.change(message, outgoingStateFor(event.moderationState));
+    }
+    find(clientMessageId, messageId) {
+        if (clientMessageId)
+            return this.messages.find((message) => message.clientMessageId === clientMessageId);
+        if (messageId)
+            return this.messages.find((message) => message.messageId === messageId);
+        return undefined;
+    }
     closed() {
         // Unanswered sends may or may not have landed; the next attach resends them
         // under the same client message id, which the server deduplicates.
@@ -197,6 +238,18 @@ export class HaivenChat {
         this.session = undefined;
         for (const message of unanswered)
             this.change(message, "unconfirmed");
+    }
+    emitMessage(event, message) {
+        this.options[event]?.(message);
+        // subscribe and its remover replace the array, so this loop keeps the
+        // listeners it started with when one of them unsubscribes.
+        for (const listener of this.listeners)
+            listener[event]?.(message);
+    }
+    emitTyping(typing) {
+        this.options.onTyping?.(typing);
+        for (const listener of this.listeners)
+            listener.onTyping?.(typing);
     }
     change(message, state) {
         message.state = state;

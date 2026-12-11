@@ -17,8 +17,9 @@ function reporter(overrides = {}) {
                 platform: "web",
                 environment: "production",
             },
+            ...(overrides.consent === null ? {} : { consent: overrides.consent ?? "extended" }),
             sessionId: "0199e5a7-5f52-7d85-997b-2c5150a97523",
-            eventId: () => "0199e5a8-d13d-70a1-a1b5-f7e8226c13e9",
+            eventId: overrides.eventId ?? (() => "0199e5a8-d13d-70a1-a1b5-f7e8226c13e9"),
             now: () => new Date("2026-10-13T12:00:00Z"),
             includeErrorMessages: overrides.includeErrorMessages,
             onDiagnostic: overrides.onDiagnostic,
@@ -98,8 +99,8 @@ describe("TelemetryReporter", () => {
         assert.equal(fixture.calls.length, 0);
         assert.equal(diagnostics[0].kind, "invalid-input");
     });
-    // The wire model leaves both fields optional, so an incomplete annotation
-    // type-checks and has to be refused here instead.
+    // A caller without type checking can still pass an incomplete annotation,
+    // so the reporter refuses it at run time too.
     it("rejects an annotation missing its context locally without sending", async () => {
         const diagnostics = [];
         const fixture = reporter({ onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) });
@@ -126,5 +127,60 @@ describe("TelemetryReporter", () => {
         const fixture = reporter();
         assert.equal(await fixture.reporter.capture("chat.send", async () => 42), 42);
         assert.equal(fixture.calls.length, 0);
+    });
+    it("sends nothing until the host sets a consent mode", async () => {
+        const diagnostics = [];
+        const fixture = reporter({ consent: null, onDiagnostic: (diagnostic) => diagnostics.push(diagnostic) });
+        assert.equal(fixture.reporter.consent, "disabled");
+        assert.equal(await fixture.reporter.report(new Error("original"), { operation: "chat.send" }), false);
+        assert.equal(fixture.calls.length, 0);
+        assert.equal(diagnostics.length, 0);
+    });
+    it("never sends a diagnostic report under essential consent", async () => {
+        const fixture = reporter({ consent: "essential" });
+        assert.equal(await fixture.reporter.report(new Error("original"), { operation: "chat.send" }), false);
+        assert.equal(fixture.calls.length, 0);
+    });
+    it("follows the host's consent changes from the next report", async () => {
+        const fixture = reporter({ consent: "disabled" });
+        fixture.reporter.setConsent("extended");
+        assert.equal(fixture.reporter.consent, "extended");
+        assert.equal(await fixture.reporter.report(new Error("first"), { operation: "chat.send" }), true);
+        fixture.reporter.setConsent("essential");
+        assert.equal(await fixture.reporter.report(new Error("second"), { operation: "chat.send" }), false);
+        assert.equal(fixture.calls.length, 1);
+    });
+    it("treats an unrecognised consent value as disabled", async () => {
+        const fixture = reporter({ consent: "everything" });
+        assert.equal(fixture.reporter.consent, "disabled");
+        assert.equal(await fixture.reporter.report(new Error("original"), { operation: "chat.send" }), false);
+        fixture.reporter.setConsent("extended");
+        fixture.reporter.setConsent("Extended");
+        assert.equal(fixture.reporter.consent, "disabled");
+        assert.equal(fixture.calls.length, 0);
+    });
+    it("capture rethrows without reporting when consent is withheld", async () => {
+        const fixture = reporter({ consent: "essential" });
+        const original = new Error("original");
+        await assert.rejects(fixture.reporter.capture("chat.send", async () => { throw original; }), (error) => error === original);
+        assert.equal(fixture.calls.length, 0);
+    });
+    it("refuses a report over 1 MiB locally without sending", async () => {
+        const diagnostics = [];
+        const fixture = reporter({
+            eventId: () => "x".repeat(1024 * 1024),
+            onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+        });
+        assert.equal(await fixture.reporter.report(new Error("original"), { operation: "chat.send" }), false);
+        assert.equal(fixture.calls.length, 0);
+        assert.equal(diagnostics[0].kind, "invalid-input");
+    });
+    it("carries no log lines, stack or arbitrary metadata", async () => {
+        const fixture = reporter({ includeErrorMessages: true });
+        const error = Object.assign(new Error("original"), { logs: ["line"], metadata: { a: 1 } });
+        await fixture.reporter.report(error, { operation: "chat.send" });
+        const body = fixture.calls[0].body;
+        assert.deepEqual(Object.keys(body).sort(), ["error", "eventId", "occurredAt", "runtime", "sessionId"]);
+        assert.deepEqual(Object.keys(body.error).sort(), ["message", "operation", "type"]);
     });
 });

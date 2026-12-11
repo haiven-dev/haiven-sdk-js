@@ -1,11 +1,14 @@
+import { HandoffError, parseCredential } from "./credential.js";
+export { HandoffError } from "./credential.js";
 const DEFAULT_TRANSACTION_LIFETIME_MS = 15 * 60 * 1_000;
 const PKCE_BYTES = 32;
-export class HandoffError extends Error {
-    constructor(message, options) {
-        super(message, options);
-        this.name = "HandoffError";
-    }
-}
+const HANDOFF_CREDENTIAL_END_REASONS = new Set([
+    "expired",
+    "rest-401",
+    "ws-expired",
+    "credential-revoked",
+    "credential-refused",
+]);
 /**
  * Target-independent PKCE handoff state machine.
  *
@@ -35,7 +38,7 @@ export class HandoffCoordinator {
         const verifier = base64Url(await this.options.host.randomBytes(PKCE_BYTES));
         const state = base64Url(await this.options.host.randomBytes(PKCE_BYTES));
         if (verifier.length < 43 || state.length < 43) {
-            throw new HandoffError("The handoff host returned insufficient entropy.");
+            throw this.error("The handoff host returned insufficient entropy.");
         }
         const challenge = base64Url(await this.options.host.sha256(Uint8Array.from(verifier, (character) => character.charCodeAt(0))));
         const transaction = {
@@ -83,42 +86,65 @@ export class HandoffCoordinator {
         return credential;
     }
     /**
-     * Clears the rejected bearer and starts a fresh handoff. Game credentials
-     * never enter the ordinary web refresh-token path.
+     * Session start. Reuses a saved credential when one is still valid, and
+     * otherwise opens the sign-in page through the host's launcher. Returns
+     * the reused credential, or null once a handoff is open; the host still
+     * delivers the callback to {@link complete}. A host with no launcher
+     * must call {@link beginLogin} and open the URL that returns; this
+     * method rejects that host before it stores a transaction.
+     */
+    async start() {
+        const resumed = await this.resume();
+        if (resumed)
+            return resumed;
+        if (typeof this.options.host.launchUrl !== "function") {
+            throw this.error("HandoffCoordinator.start() needs a host launcher. Call beginLogin() and open the authorization URL.");
+        }
+        await this.beginLogin();
+        return null;
+    }
+    /**
+     * Clears the ended bearer and starts a fresh handoff. Game credentials
+     * never enter the ordinary web refresh-token path. An unknown reason
+     * throws {@link HandoffError} without clearing anything.
      */
     async restartLogin(reason) {
-        if (reason !== "expired" && reason !== "rest-401" && reason !== "ws-expired") {
-            throw new HandoffError("The handoff credential end reason is invalid.");
+        if (!HANDOFF_CREDENTIAL_END_REASONS.has(reason)) {
+            throw this.error("The handoff credential end reason is invalid.");
         }
         this.tokens.write(null, null);
         return this.beginLogin();
     }
     async complete(callbackUrl) {
-        const callback = absoluteUrl(callbackUrl, "The handoff callback URL must be absolute.");
+        const callback = absoluteUrl(callbackUrl, "The handoff callback URL must be absolute.", this.options.environment);
         if (!this.isExpectedCallback(callback)) {
-            throw new HandoffError("The handoff callback does not match the configured redirect URL.");
+            // Not the sign-in this game started: the same answer as an unknown
+            // state, so the caller starts a new one.
+            throw this.error("The handoff callback does not match the configured redirect URL.", { code: "state_mismatch" });
         }
         const state = callback.searchParams.get("state");
         if (!state)
-            throw new HandoffError("The handoff callback has no state.");
+            throw this.error("The handoff callback has no state.", { code: "state_mismatch" });
         const callbackError = callback.searchParams.get("error");
         if (callbackError) {
             await this.options.host.transactions.remove(state);
-            throw new HandoffError(`The handoff callback failed: ${callbackError}`);
+            throw this.error(`The handoff callback failed: ${callbackError}`, {
+                code: callbackError === "access_denied" ? "login_cancelled" : undefined,
+            });
         }
         const code = callback.searchParams.get("code");
         if (!code) {
             await this.options.host.transactions.remove(state);
-            throw new HandoffError("The handoff callback has no code.");
+            throw this.error("The handoff callback has no code.");
         }
         // `take` is the client-side one-use boundary. State is checked and consumed
         // before an attacker-controlled code can reach the exchange endpoint.
-        const transaction = await this.options.host.transactions.take(state);
+        const transaction = await this.take(state);
         if (!transaction) {
-            throw new HandoffError("The handoff state is unknown, expired, or already consumed.");
+            throw this.error("The handoff state is unknown, expired, or already consumed.", { code: "state_mismatch" });
         }
         if (this.options.now() - transaction.createdAt > this.options.transactionLifetimeMs) {
-            throw new HandoffError("The handoff transaction has expired.");
+            throw this.error("The handoff transaction has expired.", { code: "login_timeout" });
         }
         const response = await this.rest.endpoints.postAuthHandoffExchange({
             body: {
@@ -128,7 +154,7 @@ export class HandoffCoordinator {
                 redirect_uri: this.options.redirectUrl,
             },
         });
-        const credential = parseCredential(response, this.options.now());
+        const credential = parseCredential(response, this.options.now(), this.options.environment);
         this.tokens.write(credential.accessToken, credential.expiresAt);
         for (const listener of [...this.linkedListeners])
             await listener(credential);
@@ -145,6 +171,25 @@ export class HandoffCoordinator {
             if (index >= 0)
                 this.linkedListeners.splice(index, 1);
         };
+    }
+    /** A {@link HandoffError} whose guidance links the configured environment's docs. */
+    error(message, options = {}) {
+        return new HandoffError(message, { ...options, environment: this.options.environment });
+    }
+    /**
+     * Takes the transaction for `state`. A store that refuses a stored value
+     * throws its own {@link HandoffError}, which knows no environment; it is
+     * thrown again with this coordinator's, keeping its code and cause.
+     */
+    async take(state) {
+        try {
+            return await this.options.host.transactions.take(state);
+        }
+        catch (error) {
+            if (!(error instanceof HandoffError) || this.options.environment === undefined)
+                throw error;
+            throw this.error(error.message, { cause: error.cause, code: error.code ?? undefined });
+        }
     }
     buildAuthorizationUrl(state, challenge) {
         const url = new URL(this.options.entryUrl);
@@ -231,32 +276,6 @@ export function webCryptoHandoffCrypto(crypto) {
         sha256: async (value) => new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value))),
     };
 }
-function parseCredential(value, now) {
-    if (value === null || typeof value !== "object") {
-        throw new HandoffError("The handoff exchange returned no credential.");
-    }
-    const response = value;
-    if ("refresh_token" in response) {
-        throw new HandoffError("The handoff exchange returned a forbidden refresh credential.");
-    }
-    if (typeof response.access_token !== "string" ||
-        response.access_token.length === 0 ||
-        typeof response.token_type !== "string" ||
-        response.token_type.length === 0 ||
-        // `expires_in` is null for a durable credential, and a whole
-        // number of seconds for a finite one.
-        (response.expires_in !== null &&
-            (typeof response.expires_in !== "number" ||
-                !Number.isInteger(response.expires_in) ||
-                response.expires_in < 0))) {
-        throw new HandoffError("The handoff exchange returned an invalid credential.");
-    }
-    return {
-        accessToken: response.access_token,
-        tokenType: response.token_type,
-        expiresAt: response.expires_in === null ? null : now + response.expires_in * 1_000,
-    };
-}
 function parseTransaction(raw, expectedState) {
     try {
         const value = JSON.parse(raw);
@@ -272,35 +291,40 @@ function parseTransaction(raw, expectedState) {
         };
     }
     catch (error) {
-        throw new HandoffError("The stored handoff transaction is invalid.", { cause: error });
+        throw new HandoffError("The stored handoff transaction is invalid.", { cause: error, code: "state_mismatch" });
     }
 }
 function validateOptions(options) {
-    const entry = absoluteUrl(options.entryUrl, "The handoff entry URL must be absolute.");
-    requireSecureWebUrl(entry);
-    const redirect = absoluteUrl(options.redirectUrl, "The handoff redirect URL must be absolute.");
+    const { environment } = options;
+    const entry = absoluteUrl(options.entryUrl, "The handoff entry URL must be absolute.", environment);
+    requireSecureWebUrl(entry, environment);
+    const redirect = absoluteUrl(options.redirectUrl, "The handoff redirect URL must be absolute.", environment);
     if (redirect.hash)
-        throw new HandoffError("The handoff redirect URL must not contain a fragment.");
-    if (!options.integrationId.trim())
-        throw new HandoffError("A handoff integration id is required.");
+        throw new HandoffError("The handoff redirect URL must not contain a fragment.", { environment });
+    if (!options.integrationId.trim()) {
+        throw new HandoffError("A handoff integration id is required.", { code: "config_missing_integration_id", environment });
+    }
     if (!(options.transactionLifetimeMs > 0)) {
-        throw new HandoffError("The handoff transaction lifetime must be positive.");
+        throw new HandoffError("The handoff transaction lifetime must be positive.", { environment });
     }
 }
-function absoluteUrl(value, message) {
+function absoluteUrl(value, message, environment) {
     try {
         return new URL(value);
     }
     catch (error) {
-        throw new HandoffError(message, { cause: error });
+        throw new HandoffError(message, { cause: error, environment });
     }
 }
-function requireSecureWebUrl(url) {
+function requireSecureWebUrl(url, environment) {
     if (url.protocol === "https:")
         return;
     if (url.protocol === "http:" && isLoopback(url.hostname))
         return;
-    throw new HandoffError("The handoff entry URL must use HTTPS (HTTP is allowed only for loopback development).");
+    throw new HandoffError("The handoff entry URL must use HTTPS (HTTP is allowed only for loopback development).", {
+        code: "config_invalid_base_url",
+        environment,
+    });
 }
 function isLoopback(hostname) {
     const host = hostname.toLowerCase();

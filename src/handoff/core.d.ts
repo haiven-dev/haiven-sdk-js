@@ -1,4 +1,5 @@
 import type { RestClient, TokenStore } from "../rest/client.js";
+export { HandoffError } from "./credential.js";
 export type Awaitable<T> = T | Promise<T>;
 export type HandoffTransaction = {
     state: string;
@@ -31,6 +32,12 @@ export type HandoffCoordinatorOptions = {
     transactionLifetimeMs?: number;
     /** Injected for deterministic tests and hosts with a platform clock. */
     now?: () => number;
+    /**
+     * The configured environment, whose docs origin prefixes the guidance URL
+     * of every {@link HandoffError} this coordinator throws. `createHandoff`
+     * fills it from the client's configuration.
+     */
+    environment?: string;
 };
 export type HandoffStart = {
     authorizationUrl: string;
@@ -45,11 +52,14 @@ export type GameHandoffCredential = {
      */
     expiresAt: number | null;
 };
-/** Events that end an opaque handoff bearer and require a new handoff. */
-export type HandoffCredentialEndReason = "expired" | "rest-401" | "ws-expired";
-export declare class HandoffError extends Error {
-    constructor(message: string, options?: ErrorOptions);
-}
+/**
+ * Events that end an opaque handoff bearer and require a new handoff:
+ * metadata expiry, an authenticated REST `401`, realtime `auth.expired`, a
+ * `1008 credential_revoked` close, and a handshake refused with
+ * `1008 unauthorized` (including the fresh-socket retry after a refused
+ * same-socket re-auth).
+ */
+export type HandoffCredentialEndReason = "expired" | "rest-401" | "ws-expired" | "credential-revoked" | "credential-refused";
 /**
  * Target-independent PKCE handoff state machine.
  *
@@ -73,8 +83,18 @@ export declare class HandoffCoordinator {
      */
     resume(): Promise<GameHandoffCredential | null>;
     /**
-     * Clears the rejected bearer and starts a fresh handoff. Game credentials
-     * never enter the ordinary web refresh-token path.
+     * Session start. Reuses a saved credential when one is still valid, and
+     * otherwise opens the sign-in page through the host's launcher. Returns
+     * the reused credential, or null once a handoff is open; the host still
+     * delivers the callback to {@link complete}. A host with no launcher
+     * must call {@link beginLogin} and open the URL that returns; this
+     * method rejects that host before it stores a transaction.
+     */
+    start(): Promise<GameHandoffCredential | null>;
+    /**
+     * Clears the ended bearer and starts a fresh handoff. Game credentials
+     * never enter the ordinary web refresh-token path. An unknown reason
+     * throws {@link HandoffError} without clearing anything.
      */
     restartLogin(reason: HandoffCredentialEndReason): Promise<HandoffStart>;
     complete(callbackUrl: string): Promise<GameHandoffCredential>;
@@ -83,6 +103,14 @@ export declare class HandoffCoordinator {
      * visible to REST.
      */
     onLinked(listener: (credential: GameHandoffCredential) => Awaitable<void>): () => void;
+    /** A {@link HandoffError} whose guidance links the configured environment's docs. */
+    private error;
+    /**
+     * Takes the transaction for `state`. A store that refuses a stored value
+     * throws its own {@link HandoffError}, which knows no environment; it is
+     * thrown again with this coordinator's, keeping its code and cause.
+     */
+    private take;
     private buildAuthorizationUrl;
     private isExpectedCallback;
 }

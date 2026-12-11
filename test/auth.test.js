@@ -10,6 +10,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { FakeServerSocket, STATUS_POLICY_VIOLATION } from "../src/ws/fake-server.js";
 import { Session, classifyClose, closeMayReconnect, closeRequiresSignIn } from "../src/ws/session.js";
+import { credentialActionForAuthenticationFailure, credentialActionForHttpStatus, credentialActionForSocketClose, } from "../src/ws/credential-lifecycle.js";
 const GOOD = { value: "good-token", userId: "user-1", valid: true };
 const OTHER_USER = { value: "other-token", userId: "user-2", valid: true };
 const REJECTED = { value: "bad-token", userId: "user-1", valid: false };
@@ -61,6 +62,25 @@ describe("the in-band handshake", () => {
         // the last frame of the handshake (F9.2). It is Internal only now (F13),
         // which makes auth.success the whole of what a client is told.
         assert.deepEqual(session.events.filter((e) => e.kind === "frame").map((e) => e.frame.type), ["auth.success"]);
+    });
+    it("closes an auth object that omits the SDK identity", () => {
+        const socket = new FakeServerSocket({ tokens: [GOOD] });
+        const received = [];
+        let closeCode = 0;
+        socket.onmessage = (event) => received.push(event.data);
+        socket.onclose = (event) => {
+            closeCode = event.code;
+        };
+        socket.send(JSON.stringify({ type: "auth", requestId: "a1", payload: { token: GOOD.value } }));
+        assert.deepEqual(received, [], "no auth.success for an object without sdk");
+        assert.equal(closeCode, STATUS_POLICY_VIOLATION);
+        const bare = new FakeServerSocket({ tokens: [GOOD] });
+        const bareFrames = [];
+        bare.onmessage = (event) => bareFrames.push(event.data);
+        bare.send(JSON.stringify({ type: "auth", requestId: "a1", payload: GOOD.value }));
+        assert.deepEqual(bareFrames, [
+            JSON.stringify({ type: "auth.success", requestId: "", success: true }),
+        ]);
     });
     it("reports a rejected token as a close code, with no error frame", () => {
         const { socket, session } = connect({ token: () => REJECTED.value });
@@ -321,6 +341,21 @@ describe("re-auth failure", () => {
         assert.equal(failure.frame.error?.value, "unauthorized");
         assert.notEqual(session.state, "closed");
     });
+    it("refuses re-auth when the object omits the SDK identity", () => {
+        const socket = new FakeServerSocket({ tokens: [GOOD] });
+        const session = new Session({
+            socket,
+            token: () => GOOD.value,
+            vocabulary: ["invalid_payload"],
+        });
+        socket.open();
+        socket.send(JSON.stringify({ type: "auth", requestId: "a2", payload: { token: GOOD.value } }));
+        const failure = framesOfType(session, "auth.failure")[0];
+        assert.ok(failure?.kind === "frame");
+        assert.equal(failure.frame.error?.value, "invalid_payload");
+        assert.equal(failure.frame.requestId, "a2");
+        assert.notEqual(session.state, "closed");
+    });
 });
 describe("routing and rate limiting", () => {
     it("is announced only as an error frame, with no budget to back off against", () => {
@@ -331,13 +366,16 @@ describe("routing and rate limiting", () => {
         assert.equal(answer.frame.error?.value, "rate_limited");
         assert.equal(answer.frame.type, "chat.send", "this one *does* echo the request type");
         // Nothing on the frame says how long to wait or how much budget is left,
-        // so every binding has to invent its own backoff.
+        // so every binding has to invent its own backoff. The SDK adds only the
+        // guidance it looked up for the code.
         assert.deepEqual(Object.keys(answer.frame).sort(), [
             "error",
+            "guidance",
             "requestId",
             "success",
             "type",
         ]);
+        assert.equal(answer.frame.guidance?.action, "retry");
         void socket;
     });
     it("answers a ping in the reply envelope, correlated to the ping", () => {
@@ -366,11 +404,13 @@ describe("close semantics", () => {
     });
     it("classifies a refused handshake as a refused credential", () => {
         const { session } = connect({ token: () => REJECTED.value });
-        assert.deepEqual(session.lastClose, {
+        const { guidance, ...close } = session.lastClose;
+        assert.deepEqual(close, {
             code: STATUS_POLICY_VIOLATION,
             reason: "unauthorized",
             kind: "credential_refused",
         });
+        assert.equal(guidance?.id, "credential.refused");
         assert.equal(closeRequiresSignIn(session.lastClose.kind), true);
         assert.equal(closeMayReconnect(session.lastClose.kind), false);
     });
@@ -424,5 +464,118 @@ describe("close semantics", () => {
             assert.equal(classifyClose(code, reason), kind, `${code} ${reason}`);
             assert.equal(closeMayReconnect(kind), kind === "transport");
         }
+    });
+});
+const credentialActions = (session) => session.events.flatMap((e) => (e.kind === "credential-action" ? [e.action] : []));
+/**
+ * A session that authenticates with `first`, then re-authenticates with `then`
+ * after the server lapses it: the live-socket path where `auth.failure` arrives.
+ */
+function reauthWith(first, then) {
+    const socket = new FakeServerSocket({ tokens: [GOOD, OTHER_USER, REJECTED] });
+    let handshake = true;
+    const session = new Session({
+        socket,
+        token: () => {
+            if (handshake) {
+                handshake = false;
+                return first.value;
+            }
+            return then.value;
+        },
+        vocabulary: ["expired_token", "invalid_payload", "invalid_token", "unauthorized"],
+    });
+    socket.open();
+    socket.expireSession();
+    session.send("chat.send", {});
+    return { socket, session };
+}
+describe("the credential lifecycle", () => {
+    it("clears on REST 401 and keeps the credential on every other status", () => {
+        assert.equal(credentialActionForHttpStatus(401), "clear");
+        assert.equal(credentialActionForHttpStatus(403), "retain");
+        assert.equal(credentialActionForHttpStatus(0), "retain", "a transport failure has no status");
+        assert.equal(credentialActionForHttpStatus(500), "retain");
+    });
+    it("clears on 1008 unauthorized only when it closes the first handshake", () => {
+        assert.equal(credentialActionForSocketClose("pending", 1008, "unauthorized"), "clear");
+        assert.equal(credentialActionForSocketClose("authenticated", 1008, "unauthorized"), "retain");
+        assert.equal(credentialActionForSocketClose("expired", 1008, "unauthorized"), "retain");
+    });
+    it("clears on 1008 credential_revoked at any point", () => {
+        for (const state of ["pending", "authenticated", "expired"]) {
+            assert.equal(credentialActionForSocketClose(state, 1008, "credential_revoked"), "clear", state);
+        }
+    });
+    it("keeps the credential on 1013, transport closes, and other policy closes", () => {
+        assert.equal(credentialActionForSocketClose("pending", 1013, "auth_unavailable"), "retain");
+        assert.equal(credentialActionForSocketClose("authenticated", 1006, ""), "retain");
+        assert.equal(credentialActionForSocketClose("pending", 1008, "parental_consent_denied"), "retain");
+        // A reason is only meaningful under 1008.
+        assert.equal(credentialActionForSocketClose("pending", 1000, "unauthorized"), "retain");
+    });
+    it("retries invalid_token and unauthorized on a fresh socket, and keeps the credential otherwise", () => {
+        assert.equal(credentialActionForAuthenticationFailure("invalid_token"), "retry_fresh_socket");
+        assert.equal(credentialActionForAuthenticationFailure("unauthorized"), "retry_fresh_socket");
+        assert.equal(credentialActionForAuthenticationFailure("rate_limited"), "retain");
+        assert.equal(credentialActionForAuthenticationFailure("invalid_payload"), "retain");
+        assert.equal(credentialActionForAuthenticationFailure(undefined), "retain");
+    });
+    it("asks for one fresh-socket retry after a live invalid_token, then clears when that handshake is refused", () => {
+        const { session } = reauthWith(GOOD, REJECTED);
+        assert.equal(session.state, "expired", "the refusing socket stays open, and stops re-authenticating");
+        assert.deepEqual(credentialActions(session), ["retry_fresh_socket"]);
+        // The owner closes the refusing socket. Its own close asks for nothing.
+        session.close();
+        assert.deepEqual(credentialActions(session), ["retry_fresh_socket"]);
+        // The same credential goes out once more, as the first frame of a new
+        // socket. That handshake decides, and 1008 unauthorized clears it.
+        const fresh = connect({ token: () => REJECTED.value }).session;
+        assert.equal(fresh.lastClose?.kind, "credential_refused");
+        assert.deepEqual(credentialActions(fresh), ["clear"]);
+    });
+    it("asks for one fresh-socket retry after a live unauthorized, and keeps the credential when that handshake succeeds", () => {
+        const { session } = reauthWith(GOOD, OTHER_USER);
+        assert.deepEqual(credentialActions(session), ["retry_fresh_socket"]);
+        session.close();
+        const fresh = connect({ token: () => OTHER_USER.value }).session;
+        assert.equal(fresh.state, "authenticated");
+        assert.deepEqual(credentialActions(fresh), [], "a successful handshake keeps the credential");
+    });
+    it("keeps the credential when the fresh-socket retry closes with 1013", () => {
+        const socket = new FakeServerSocket({ tokens: [GOOD] });
+        const session = new Session({ socket, token: () => GOOD.value });
+        // The server could not check the credential, which says nothing about it.
+        socket.close(1013, "auth_unavailable");
+        assert.equal(session.lastClose?.kind, "transport");
+        assert.deepEqual(credentialActions(session), []);
+    });
+    it("asks for nothing after any other live auth.failure code", () => {
+        const unknown = { value: "never-issued", userId: "user-1", valid: true };
+        const { session } = reauthWith(GOOD, unknown);
+        const failure = framesOfType(session, "auth.failure")[0];
+        assert.ok(failure?.kind === "frame");
+        assert.equal(failure.frame.error?.value, "invalid_payload");
+        assert.deepEqual(credentialActions(session), []);
+    });
+    it("does not clear on 1008 unauthorized once the socket is past its first handshake", () => {
+        const { socket, session } = connect();
+        assert.equal(session.state, "authenticated");
+        socket.close(STATUS_POLICY_VIOLATION, "unauthorized");
+        assert.deepEqual(credentialActions(session), []);
+    });
+    it("clears when a live socket closes with 1008 credential_revoked", () => {
+        const { socket, session } = connect();
+        socket.close(STATUS_POLICY_VIOLATION, "credential_revoked");
+        assert.deepEqual(credentialActions(session), ["clear"]);
+    });
+    it("clears when the first handshake closes with 1008 unauthorized", () => {
+        const { session } = connect({ token: () => REJECTED.value });
+        assert.deepEqual(credentialActions(session), ["clear"]);
+    });
+    it("asks for nothing on a dropped connection", () => {
+        const { socket, session } = connect();
+        socket.close(1006, "");
+        assert.deepEqual(credentialActions(session), []);
     });
 });

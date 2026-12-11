@@ -1,3 +1,4 @@
+import type { ErrorGuidance } from "../guidance.js";
 import type { ParsedCode } from "../wire/code.js";
 /** Client -> server, as the game service's websocket handler reads it. */
 export type ClientFrame = {
@@ -67,6 +68,11 @@ export declare function isReply(frame: RawServerFrame): frame is RawServerFrame 
 /** Server -> client after the error code has been parsed open (see wire/code.js). */
 export type ServerFrame = Omit<RawServerFrame, "error"> & {
     error?: ParsedCode;
+    /**
+     * What to do about `error`, present exactly when `error` is. An unrecognised
+     * code gets the `unknown-code` guidance and keeps its value.
+     */
+    guidance?: ErrorGuidance;
 };
 export declare const AUTH = "auth";
 export declare const AUTH_SUCCESS = "auth.success";

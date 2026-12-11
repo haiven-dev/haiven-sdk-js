@@ -1,4 +1,8 @@
 import type { ClientFrame, DroppedFrames, ServerFrame, SocketLike } from "./protocol.js";
+import type { CredentialAction } from "./credential-lifecycle.js";
+import type { WsRequests, WsRequestType } from "./generated.js";
+import { type ErrorGuidance } from "../guidance.js";
+import { type ParsedCode } from "../wire/code.js";
 import type { DecodeErrorCode } from "../wire/json.js";
 export type SessionState = "pending" | "authenticated" | "expired" | "closed";
 export type SessionEvent = {
@@ -29,12 +33,28 @@ export type SessionEvent = {
     frame?: ClientFrame;
 }
 /**
- * The refresh itself failed — a revoked or malformed token, not an ordinary
- * lapse. Retrying will not fix it, so the binding stops and hands it up.
+ * The refresh itself failed — the server refused the replacement credential,
+ * not an ordinary lapse. Retrying on this socket will not fix it, so the
+ * binding stops re-authenticating here and hands it up. For `invalid_token`
+ * and `unauthorized` a `credential-action` of `retry_fresh_socket` follows.
  */
  | {
     kind: "refresh-failed";
     code: ServerFrame["error"];
+}
+/**
+ * The credential owner has to act on the credential behind this socket.
+ * `retry_fresh_socket` follows a live `auth.failure` of `invalid_token` or
+ * `unauthorized`: close this session and offer the same credential once as
+ * the first frame of a new one, whose handshake decides. `clear` follows a
+ * `1008 credential_revoked`, or a `1008 unauthorized` that closed the first
+ * handshake. Ordinary disconnects, `1013 auth_unavailable`, and other
+ * `auth.failure` codes keep the credential and emit nothing. See
+ * `credential-lifecycle.js`.
+ */
+ | {
+    kind: "credential-action";
+    action: Exclude<CredentialAction, "retain">;
 }
 /** The server's report of frames it could not hold. Only from a parking backend. */
  | {
@@ -85,6 +105,12 @@ export type SessionClose = {
     code: number;
     reason: string;
     kind: SessionCloseKind;
+    /**
+     * What to do about a close the server gave a reason for, looked up as
+     * `<code>:<reason>` on the `ws-close` surface. Absent when the close carried
+     * no reason, such as a dropped connection.
+     */
+    guidance?: ErrorGuidance;
 };
 /**
  * Classifies a close by its code and reason alone, so every binding reaches the
@@ -95,6 +121,11 @@ export declare function classifyClose(code: number, reason: string): SessionClos
  * True when the credential will not authenticate again: discard it and run the
  * game login handoff before opening another socket. A reconnect with it would
  * only be refused again.
+ *
+ * This reads the close alone. The session's `credential-action` event also
+ * knows whether the close interrupted the first handshake, which is the only
+ * time `1008 unauthorized` clears the credential, so a credential owner acts on
+ * that event.
  */
 export declare function closeRequiresSignIn(kind: SessionCloseKind): boolean;
 /**
@@ -124,12 +155,75 @@ export type SessionOptions = {
      * otherwise the array grows for the life of the connection.
      */
     retainEvents?: boolean;
+    /** The configured environment, whose docs origin prefixes each error's guidance URL. */
+    environment?: string;
 };
+/**
+ * The request types the server answers when it accepts them, so a caller can
+ * await the reply. `chat.typing` and `chat.channel.active` are answered only
+ * when refused; there is no success reply to wait for, so they are sent with
+ * {@link Session.send} instead.
+ */
+export type WsAwaitableRequestType = {
+    [K in WsRequestType]: [WsRequests[K]["replyType"]] extends [never] ? never : K;
+}[WsRequestType];
+/** What {@link Session.request} resolves with: the reply's payload, `undefined` for a reply that carries none. */
+export type WsReply<T extends WsAwaitableRequestType> = WsRequests[T]["reply"];
+/** Options for {@link Session.request}. */
+export type WsRequestOptions = {
+    /**
+     * Stops waiting. The promise rejects with the signal's reason. A frame not
+     * yet written (the session was still `pending` or `expired`) is dropped and
+     * never sent. One already written is not recalled, and the server may still
+     * act on it, but the session never resends it after an expiry or a loss
+     * report.
+     */
+    signal?: AbortSignal;
+};
+/** The payload argument of {@link Session.request}: required exactly when the request type carries one. */
+type WsRequestArgs<T extends WsAwaitableRequestType> = [WsRequests[T]["payload"]] extends [undefined] ? [payload?: undefined, options?: WsRequestOptions] : [payload: WsRequests[T]["payload"], options?: WsRequestOptions];
+/**
+ * The server refused a request made with {@link Session.request}: its reply
+ * carried `success: false`. The realtime counterpart of a REST call's
+ * `RestError`.
+ *
+ * Branch on `code`, which is parsed open: a code minted after this build is
+ * carried with `recognised: false` rather than dropped. `message` is for a
+ * human. A refusal because the session had lapsed is never one of these; the
+ * session re-authenticates and resends that request, and the promise settles
+ * with the resent request's reply.
+ */
+export declare class WsRequestError extends Error {
+    /** The wire type of the refused request. */
+    readonly type: string;
+    readonly requestId: string;
+    /** The server's error code, or null when the refusal carried none. */
+    readonly code: ParsedCode | null;
+    /** What to do about it: the guidance for `code`, or the `unknown-code` guidance. */
+    readonly guidance: ErrorGuidance;
+    /** The refusal as it arrived. */
+    readonly frame: ServerFrame;
+    constructor(type: string, frame: ServerFrame, environment: string | undefined);
+}
+/**
+ * The session closed before a request made with {@link Session.request} was
+ * answered. Whether the server acted on it is unknown. `close` says how the
+ * session closed; reconnecting is the caller's decision
+ * ({@link closeMayReconnect}).
+ */
+export declare class WsRequestClosedError extends Error {
+    /** The wire type of the unanswered request. */
+    readonly type: string;
+    readonly requestId: string;
+    readonly close: SessionClose | undefined;
+    constructor(type: string, requestId: string, close: SessionClose | undefined);
+}
 export declare class Session {
     private readonly socket;
     private readonly token;
     private readonly nextRequestId;
     private readonly codec;
+    private readonly environment;
     private stateValue;
     private closeValue;
     /**
@@ -177,6 +271,36 @@ export declare class Session {
      */
     close(code?: number, reason?: string): void;
     send(type: string, payload?: unknown): ClientFrame;
+    /**
+     * Sends a request and resolves with its reply's payload, as a REST call
+     * resolves with its response body.
+     *
+     * The frame goes out exactly as {@link send} would send it: queued while the
+     * session is `pending` or `expired`, and resent by the session when the
+     * server names it as lost to an expiry. The promise follows the request, not
+     * one write of it, so it settles with whichever reply answers it first.
+     *
+     * Rejects with a {@link WsRequestError} when the server refuses the request,
+     * with a {@link WsRequestClosedError} when the session closes first (or is
+     * already closed), and with the signal's reason when `options.signal` aborts.
+     * There is no built-in timeout: pass `AbortSignal.timeout(ms)` for one.
+     * Aborting drops a frame that has not been written yet, and no recovery
+     * resends a written one, even when the abort runs from a recovery event.
+     */
+    request<T extends WsAwaitableRequestType>(type: T, ...args: WsRequestArgs<T>): Promise<WsReply<T>>;
+    /**
+     * Forgets a request whose wait was aborted. A frame still waiting to be
+     * written is dropped. A written one is not recalled, but it leaves the
+     * unanswered set, so no expiry notice or loss report can make the session
+     * resend it: recovery never resends a request the caller gave up on.
+     *
+     * The frame is also marked, because recovery moves frames into local lists
+     * before it emits `dropped-request` and `resending-blind`, and before each
+     * write of a flush: an abort from one of those callbacks cannot reach those
+     * lists, so `write` skips a marked frame instead.
+     */
+    private abandon;
+    private enqueue;
     private authenticate;
     private receive;
     /**
@@ -190,6 +314,10 @@ export declare class Session {
      * removed, and it would be silent.
      */
     private settle;
+    /** Settles the request made with {@link request} that this application reply answers, if one is waiting. */
+    private settleWaiter;
+    /** Rejects every request still awaiting a reply; the session has closed. */
+    private abandonWaiters;
     /**
      * FORCED, and the shape of this changed twice.
      *
@@ -248,9 +376,16 @@ export declare class Session {
      */
     private requeue;
     private handleClose;
+    /** Hands a credential action to the owner. Keeping the credential needs no action. */
+    private requireCredentialAction;
     private flush;
     private readonly inFlight;
+    /** Requests made with {@link request}, by request id, until a reply or a close settles them. */
+    private readonly waiters;
+    /** Frames whose wait was aborted; never written again (see {@link abandon}). */
+    private readonly abandoned;
     private write;
     private transition;
     private emit;
 }
+export {};

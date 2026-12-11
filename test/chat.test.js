@@ -3,6 +3,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { HaivenChat, outgoingStateFor } from "../src/chat.js";
+import { SessionChatChannelFilter } from "../src/session-chat.js";
 import { Session } from "../src/ws/session.js";
 class RecordingSocket {
     sent = [];
@@ -85,6 +86,56 @@ describe("headless chat", () => {
         chat.forget(detached);
         assert.ok(!chat.outbox.includes(detached));
     });
+    it("moves a held message to the state chat.message.moderated carries", () => {
+        let ids = 0;
+        const changes = [];
+        const chat = new HaivenChat({
+            clientMessageId: () => `cm-${++ids}`,
+            onOutgoingChanged: (m) => changes.push(`${m.clientMessageId}:${m.state}`),
+        });
+        const { socket } = connect(chat, "m-");
+        const held = chat.send("ch-1", "held");
+        const blocked = chat.send("ch-1", "blocked later");
+        const refused = chat.send("ch-1", "refused");
+        const [heldFrame, blockedFrame, refusedFrame] = socket.sends();
+        for (const [frame, id] of [[heldFrame, "m-1"], [blockedFrame, "m-2"]]) {
+            socket.receive({
+                type: "chat.send", requestId: frame.requestId, success: true,
+                payload: { message: { id, channelId: "ch-1" }, moderationState: "pending" },
+            });
+        }
+        socket.receive({ type: "chat.send", requestId: refusedFrame.requestId, success: false, error: "content_too_long" });
+        assert.equal(held.state, "held");
+        socket.receive({
+            type: "chat.message.moderated",
+            payload: { messageId: "m-1", channelId: "ch-1", clientMessageId: "cm-1", moderationState: "review_pending" },
+        });
+        assert.equal(held.state, "held", "review_pending keeps the message held");
+        assert.equal(held.moderationState, "review_pending");
+        changes.length = 0;
+        socket.receive({
+            type: "chat.message.moderated",
+            payload: { messageId: "m-1", channelId: "ch-1", moderationState: "allowed" },
+        });
+        assert.equal(held.state, "accepted", "allowed accepts it, matched by message id");
+        assert.equal(held.moderationState, "allowed");
+        assert.deepEqual(changes, ["cm-1:accepted"], "and the change is reported");
+        socket.receive({
+            type: "chat.message.moderated",
+            payload: { messageId: "m-2", channelId: "ch-1", clientMessageId: "cm-2", moderationState: "blocked" },
+        });
+        assert.equal(blocked.state, "removed", "blocked removes it");
+        socket.receive({
+            type: "chat.message.moderated",
+            payload: { messageId: "m-x", channelId: "ch-1", clientMessageId: "cm-3", moderationState: "allowed" },
+        });
+        socket.receive({
+            type: "chat.message.moderated",
+            payload: { messageId: "m-y", channelId: "ch-1", clientMessageId: "not-ours", moderationState: "allowed" },
+        });
+        assert.equal(refused.state, "refused", "a refused send stays refused");
+        assert.equal(refused.messageId, undefined);
+    });
     it("reads an unknown moderation state as held, never as visible", () => {
         assert.equal(outgoingStateFor("quarantined"), "held");
         assert.equal(outgoingStateFor(undefined), "held");
@@ -159,5 +210,78 @@ describe("headless chat", () => {
         });
         assert.equal(message.state, "accepted");
         assert.equal(message.messageId, "m-e");
+    });
+});
+describe("session chat", () => {
+    it("hands the game only its admission channel's events and sends on that channel", () => {
+        const chat = new HaivenChat({ clientMessageId: () => "cm-s" });
+        const { socket } = connect(chat, "s-");
+        const created = { sessionId: "s-1", chatChannelId: "session-chat" };
+        const messages = [];
+        const updates = [];
+        const deletes = [];
+        const typing = [];
+        const sessionChat = new SessionChatChannelFilter(chat, created, {
+            onMessage: (m) => messages.push(m),
+            onMessageUpdated: (m) => updates.push(m),
+            onMessageDeleted: (m) => deletes.push(m),
+            onTyping: (t) => typing.push(t),
+        });
+        assert.equal(sessionChat.channelId, "session-chat");
+        assert.deepEqual(activeChannels(socket), ["session-chat"], "the filter marks its channel open");
+        socket.receive({ type: "chat.message", payload: { id: "m-10", channelId: "other", content: "outside" } });
+        socket.receive({ type: "chat.message", payload: { id: "m-11", channelId: "session-chat", content: "inside" } });
+        socket.receive({ type: "chat.message.updated", payload: { id: "m-11", channelId: "session-chat", content: "edited" } });
+        socket.receive({ type: "chat.message.updated", payload: { id: "m-12", channelId: "other", content: "edited" } });
+        socket.receive({ type: "chat.message.deleted", payload: { id: "m-11", channelId: "session-chat" } });
+        socket.receive({ type: "chat.message.deleted", payload: { id: "m-12", channelId: "other" } });
+        socket.receive({ type: "chat.typing", payload: { channelId: "session-chat", userId: "u-2", isTyping: true } });
+        socket.receive({ type: "chat.typing", payload: { channelId: "other", userId: "u-3", isTyping: true } });
+        assert.deepEqual(messages.map((m) => m.content), ["inside"]);
+        assert.deepEqual(updates.map((m) => m.content), ["edited"]);
+        assert.deepEqual(deletes.map((m) => m.id), ["m-11"]);
+        assert.deepEqual(typing.map((t) => t.userId), ["u-2"]);
+        const sent = sessionChat.send("hello session", "m-11");
+        assert.equal(sent.channelId, "session-chat");
+        const payload = socket.sends().at(-1).payload;
+        assert.equal(payload.channelId, "session-chat");
+        assert.equal(payload.parentMessageId, "m-11");
+        sessionChat.sendTyping();
+        const typed = socket.sent.filter((frame) => frame.type === "chat.typing").at(-1);
+        assert.deepEqual(typed.payload, { channelId: "session-chat", isTyping: true });
+    });
+    it("leaves the chat's own callbacks and other listeners with every channel", () => {
+        const received = [];
+        const chat = new HaivenChat({ onMessage: (m) => received.push(m) });
+        const { socket } = connect(chat, "o-");
+        const listened = [];
+        chat.subscribe({ onMessage: (m) => listened.push(m) });
+        const sessionChat = new SessionChatChannelFilter(chat, "session-chat");
+        socket.receive({ type: "chat.message", payload: { id: "m-1", channelId: "other", content: "dm" } });
+        assert.equal(received.length, 1, "HaivenChat's own onMessage still sees every channel");
+        assert.equal(listened.length, 1);
+        sessionChat.dispose();
+    });
+    it("refuses an admission without a channel id", () => {
+        const chat = new HaivenChat();
+        assert.throws(() => new SessionChatChannelFilter(chat, {}), /chatChannelId is required/);
+        assert.throws(() => new SessionChatChannelFilter(chat, { chatChannelId: "" }), /chatChannelId is required/);
+        assert.throws(() => new SessionChatChannelFilter(chat, ""), /chatChannelId is required/);
+        assert.equal(chat.activeChannelId, undefined, "a refused filter marks nothing open");
+    });
+    it("stops filtering, stops marking the channel and refuses sends once disposed", () => {
+        const chat = new HaivenChat({ clientMessageId: () => "cm-d" });
+        const messages = [];
+        const sessionChat = new SessionChatChannelFilter(chat, { chatChannelId: "session-chat" }, { onMessage: (m) => messages.push(m) });
+        assert.equal(chat.activeChannelId, "session-chat");
+        sessionChat.dispose();
+        sessionChat.dispose();
+        assert.equal(chat.activeChannelId, undefined, "a disposed filter's channel is not marked on the next attach");
+        const { socket } = connect(chat, "d-");
+        assert.deepEqual(activeChannels(socket), []);
+        socket.receive({ type: "chat.message", payload: { id: "m-1", channelId: "session-chat", content: "late" } });
+        assert.equal(messages.length, 0);
+        assert.throws(() => sessionChat.send("after"), /disposed/);
+        assert.throws(() => sessionChat.sendTyping(), /disposed/);
     });
 });

@@ -64,6 +64,8 @@ export const WS_ERROR_CODE = {
     UnknownAvailability: "unknown_availability",
     InvalidStatusEmoji: "invalid_status_emoji",
     StatusTextTooLong: "status_text_too_long",
+    InvalidEmoji: "invalid_emoji",
+    EmojiNotOwned: "emoji_not_owned",
     AgeAssuranceUnavailable: "age_assurance_unavailable",
     AgeVerificationRequired: "age_verification_required",
     ParentalConsentRequired: "parental_consent_required",

@@ -7,10 +7,16 @@
 // forced by the protocol rather than chosen is marked FORCED, and those are the
 // findings.
 import { AUTH, AUTH_EXPIRED, AUTH_EXPIRED_DROPPED, AUTH_FAILURE, AUTH_SUCCESS, isReply, } from "./protocol.js";
+import { credentialActionForAuthenticationFailure, credentialActionForSocketClose, } from "./credential-lifecycle.js";
+import { guidanceFor } from "../guidance.js";
 import { OpenCodec } from "../wire/code.js";
 import { DecodeError, decodeJson } from "../wire/json.js";
 /** `websocket.StatusPolicyViolation`: every close the server makes on purpose. */
 const POLICY_VIOLATION = 1008;
+const SDK_IDENTITY = {
+    name: "@haiven/sdk-ts",
+    version: "0.1.0-preview.2", // x-release-please-version
+};
 /**
  * Classifies a close by its code and reason alone, so every binding reaches the
  * same answer for the same close.
@@ -31,6 +37,11 @@ export function classifyClose(code, reason) {
  * True when the credential will not authenticate again: discard it and run the
  * game login handoff before opening another socket. A reconnect with it would
  * only be refused again.
+ *
+ * This reads the close alone. The session's `credential-action` event also
+ * knows whether the close interrupted the first handshake, which is the only
+ * time `1008 unauthorized` clears the credential, so a credential owner acts on
+ * that event.
  */
 export function closeRequiresSignIn(kind) {
     return kind === "credential_refused" || kind === "credential_revoked";
@@ -42,6 +53,59 @@ export function closeRequiresSignIn(kind) {
 export function closeMayReconnect(kind) {
     return kind === "transport";
 }
+/**
+ * The server refused a request made with {@link Session.request}: its reply
+ * carried `success: false`. The realtime counterpart of a REST call's
+ * `RestError`.
+ *
+ * Branch on `code`, which is parsed open: a code minted after this build is
+ * carried with `recognised: false` rather than dropped. `message` is for a
+ * human. A refusal because the session had lapsed is never one of these; the
+ * session re-authenticates and resends that request, and the promise settles
+ * with the resent request's reply.
+ */
+export class WsRequestError extends Error {
+    /** The wire type of the refused request. */
+    type;
+    requestId;
+    /** The server's error code, or null when the refusal carried none. */
+    code;
+    /** What to do about it: the guidance for `code`, or the `unknown-code` guidance. */
+    guidance;
+    /** The refusal as it arrived. */
+    frame;
+    constructor(type, frame, environment) {
+        const code = frame.error ?? null;
+        super(`haiven: ${type} was refused${code === null ? "" : ` (${code.value})`}`);
+        this.name = "WsRequestError";
+        this.type = type;
+        this.requestId = frame.requestId ?? "";
+        this.code = code;
+        this.guidance = frame.guidance ?? guidanceFor("ws", code?.value ?? "", { environment });
+        this.frame = frame;
+    }
+}
+/**
+ * The session closed before a request made with {@link Session.request} was
+ * answered. Whether the server acted on it is unknown. `close` says how the
+ * session closed; reconnecting is the caller's decision
+ * ({@link closeMayReconnect}).
+ */
+export class WsRequestClosedError extends Error {
+    /** The wire type of the unanswered request. */
+    type;
+    requestId;
+    close;
+    constructor(type, requestId, close) {
+        super(`haiven: the session closed before ${type} was answered`);
+        this.name = "WsRequestClosedError";
+        this.type = type;
+        this.requestId = requestId;
+        this.close = close;
+    }
+}
+/** Session control frames: never the reply to a request made with {@link Session.request}. */
+const CONTROL_TYPES = new Set([AUTH_SUCCESS, AUTH_EXPIRED, AUTH_FAILURE, AUTH_EXPIRED_DROPPED]);
 let counter = 0;
 const defaultRequestId = () => `req-${++counter}`;
 export class Session {
@@ -49,6 +113,7 @@ export class Session {
     token;
     nextRequestId;
     codec;
+    environment;
     stateValue = "pending";
     closeValue;
     /**
@@ -75,6 +140,7 @@ export class Session {
         this.token = options.token;
         this.nextRequestId = options.requestId ?? defaultRequestId;
         this.codec = new OpenCodec(options.vocabulary ?? []);
+        this.environment = options.environment;
         this.onEvent = options.onEvent;
         this.retainEvents = options.retainEvents ?? true;
         this.socket.onopen = () => this.authenticate();
@@ -114,26 +180,102 @@ export class Session {
         if (this.stateValue === "closed")
             return;
         this.closeValue = { code: code ?? 1000, reason: reason ?? "", kind: "transport" };
-        this.transition("closed");
+        // Waiters settle even when a `closed` state handler throws: the session is
+        // closed either way, and no later close would reach them.
+        try {
+            this.transition("closed");
+        }
+        finally {
+            this.abandonWaiters();
+        }
         this.socket.close(code, reason);
     }
     send(type, payload) {
+        if (this.stateValue === "closed")
+            throw new Error("session is closed");
         const frame = { type, requestId: this.nextRequestId(), payload };
+        this.enqueue(frame);
+        return frame;
+    }
+    /**
+     * Sends a request and resolves with its reply's payload, as a REST call
+     * resolves with its response body.
+     *
+     * The frame goes out exactly as {@link send} would send it: queued while the
+     * session is `pending` or `expired`, and resent by the session when the
+     * server names it as lost to an expiry. The promise follows the request, not
+     * one write of it, so it settles with whichever reply answers it first.
+     *
+     * Rejects with a {@link WsRequestError} when the server refuses the request,
+     * with a {@link WsRequestClosedError} when the session closes first (or is
+     * already closed), and with the signal's reason when `options.signal` aborts.
+     * There is no built-in timeout: pass `AbortSignal.timeout(ms)` for one.
+     * Aborting drops a frame that has not been written yet, and no recovery
+     * resends a written one, even when the abort runs from a recovery event.
+     */
+    request(type, ...args) {
+        const [payload, options] = args;
+        const signal = options?.signal;
+        if (signal?.aborted)
+            return Promise.reject(signal.reason);
+        if (this.stateValue === "closed") {
+            return Promise.reject(new WsRequestClosedError(type, "", this.closeValue));
+        }
+        const frame = { type, requestId: this.nextRequestId(), payload };
+        return new Promise((resolve, reject) => {
+            const onAbort = () => {
+                this.waiters.delete(frame.requestId);
+                this.abandon(frame);
+                reject(signal?.reason);
+            };
+            signal?.addEventListener("abort", onAbort, { once: true });
+            // Registered before the write: a transport may deliver the reply
+            // synchronously from inside `socket.send`.
+            this.waiters.set(frame.requestId, {
+                type,
+                resolve: resolve,
+                reject,
+                release: () => signal?.removeEventListener("abort", onAbort),
+            });
+            this.enqueue(frame);
+        });
+    }
+    /**
+     * Forgets a request whose wait was aborted. A frame still waiting to be
+     * written is dropped. A written one is not recalled, but it leaves the
+     * unanswered set, so no expiry notice or loss report can make the session
+     * resend it: recovery never resends a request the caller gave up on.
+     *
+     * The frame is also marked, because recovery moves frames into local lists
+     * before it emits `dropped-request` and `resending-blind`, and before each
+     * write of a flush: an abort from one of those callbacks cannot reach those
+     * lists, so `write` skips a marked frame instead.
+     */
+    abandon(frame) {
+        this.abandoned.add(frame);
+        for (const queue of [this.pending, this.awaitingResend]) {
+            const at = queue.indexOf(frame);
+            if (at >= 0)
+                queue.splice(at, 1);
+        }
+        this.inFlight.delete(frame.requestId);
+    }
+    enqueue(frame) {
         if (this.stateValue === "authenticated") {
             this.write(frame);
-        }
-        else if (this.stateValue === "closed") {
-            throw new Error("session is closed");
         }
         else {
             // pending or expired: the server would either eat this as the
             // handshake or reject and discard it.
             this.pending.push(frame);
         }
-        return frame;
     }
     authenticate() {
-        this.write({ type: AUTH, requestId: this.nextRequestId(), payload: this.token() });
+        this.write({
+            type: AUTH,
+            requestId: this.nextRequestId(),
+            payload: { token: this.token(), sdk: SDK_IDENTITY },
+        });
     }
     receive(data) {
         let raw;
@@ -153,8 +295,16 @@ export class Session {
         const frame = { ...raw, error: undefined };
         if (raw.error === undefined)
             delete frame.error;
-        else
+        else {
             frame.error = this.codec.parse(raw.error);
+            frame.guidance = guidanceFor("ws", raw.error, { environment: this.environment });
+        }
+        // An application reply settles its awaited request before any sink sees
+        // the frame, so a sink that closes the session on this reply cannot turn
+        // an answered request into a closed one. The promise settles
+        // asynchronously, so the sink still runs before the caller resumes.
+        if (!CONTROL_TYPES.has(frame.type))
+            this.settleWaiter(raw, frame);
         this.emit({ kind: "frame", frame });
         switch (frame.type) {
             case AUTH_SUCCESS:
@@ -184,8 +334,13 @@ export class Session {
                 // the binding stops retrying and hands it up — the one failure a
                 // client has to act on differently is finally distinguishable from
                 // the one it can recover from on its own.
+                //
+                // Same-socket refusal is not proof the credential is invalid: a
+                // fresh first-frame handshake is the authoritative check, so the
+                // owner is asked to retry there before clearing anything.
                 this.emit({ kind: "refresh-failed", code: frame.error });
                 this.transition("expired");
+                this.requireCredentialAction(credentialActionForAuthenticationFailure(frame.error?.value));
                 return;
             case AUTH_EXPIRED:
                 this.handleExpired(frame);
@@ -212,6 +367,29 @@ export class Session {
         if (!isReply(raw) || raw.requestId === "")
             return;
         this.inFlight.delete(raw.requestId);
+    }
+    /** Settles the request made with {@link request} that this application reply answers, if one is waiting. */
+    settleWaiter(raw, frame) {
+        if (!isReply(raw) || raw.requestId === "")
+            return;
+        const waiter = this.waiters.get(raw.requestId);
+        if (waiter === undefined)
+            return;
+        this.waiters.delete(raw.requestId);
+        waiter.release();
+        if (raw.success)
+            waiter.resolve(raw.payload);
+        else
+            waiter.reject(new WsRequestError(waiter.type, frame, this.environment));
+    }
+    /** Rejects every request still awaiting a reply; the session has closed. */
+    abandonWaiters() {
+        const waiting = [...this.waiters];
+        this.waiters.clear();
+        for (const [requestId, waiter] of waiting) {
+            waiter.release();
+            waiter.reject(new WsRequestClosedError(waiter.type, requestId, this.closeValue));
+        }
     }
     /**
      * FORCED, and the shape of this changed twice.
@@ -327,8 +505,28 @@ export class Session {
         // connection, which is the only close a reconnect can recover from.
         if (this.stateValue === "closed")
             return;
+        // `1008 unauthorized` clears the credential only when it closes the
+        // first handshake, so the state the close interrupted is read first.
+        const stateBeforeClose = this.stateValue;
         this.closeValue = { code: event.code, reason: event.reason, kind: classifyClose(event.code, event.reason) };
-        this.transition("closed");
+        if (event.reason) {
+            this.closeValue.guidance = guidanceFor("ws-close", `${event.code}:${event.reason}`, {
+                environment: this.environment,
+            });
+        }
+        try {
+            this.transition("closed");
+        }
+        finally {
+            this.abandonWaiters();
+        }
+        this.requireCredentialAction(credentialActionForSocketClose(stateBeforeClose, event.code, event.reason));
+    }
+    /** Hands a credential action to the owner. Keeping the credential needs no action. */
+    requireCredentialAction(action) {
+        if (action === "retain")
+            return;
+        this.emit({ kind: "credential-action", action });
     }
     flush() {
         const queued = [...this.awaitingResend, ...this.pending];
@@ -338,7 +536,13 @@ export class Session {
             this.write(frame);
     }
     inFlight = new Map();
+    /** Requests made with {@link request}, by request id, until a reply or a close settles them. */
+    waiters = new Map();
+    /** Frames whose wait was aborted; never written again (see {@link abandon}). */
+    abandoned = new WeakSet();
     write(frame) {
+        if (this.abandoned.has(frame))
+            return;
         if (frame.type !== AUTH)
             this.inFlight.set(frame.requestId, frame);
         this.socket.send(JSON.stringify(frame));

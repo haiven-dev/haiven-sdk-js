@@ -1,1 +1,1 @@
-export type * from "./generated/contracts/index.js";
+export * from "./generated/contracts/index.js";
