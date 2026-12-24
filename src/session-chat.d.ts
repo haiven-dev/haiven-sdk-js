@@ -1,6 +1,9 @@
 import type { HaivenChat, OutgoingChatMessage } from "./chat.js";
 import type { V0 } from "./contracts.js";
-/** The part of a session create or join reply (`CreateResponse`, `JoinResponse`) the filter reads. */
+/**
+ * The part of a session create or join reply (`CreateResponse`, `JoinResponse`),
+ * or of a declared chat (`DeclareChatResponse`, `MemberChat`, `session.chat.declared`), the filter reads.
+ */
 export type SessionChatAdmission = {
     readonly chatChannelId?: string | null;
 };

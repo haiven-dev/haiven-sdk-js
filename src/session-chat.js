@@ -1,10 +1,19 @@
 // A session-scoped view of headless chat: the TypeScript counterpart of the
 // .NET core's SessionChatChannelFilter, with the same rules.
 //
-// A P2P session owns one moderated chat channel. The game service returns its id
+// A P2P session has an automatic global chat by default. The game service returns its id
 // as `chatChannelId` in the create and join replies, and host and guests get the
-// same id. The filter sends on that channel and drops events for every other
-// channel before the game sees them. It marks that channel open with
+// same id. The host
+// defines further global chats with `{"kind":"global","key":"..."}` on
+// `POST .../sessions/{session_id}/chats`; the 201 body and `roster.globalChats`
+// carry the key, and `session.chat.declared` carries kind and, for a global
+// chat, the key. Players can also declare member chats, which only the listed
+// members read: the same route with `memberUserIds` returns a
+// `DeclareChatResponse`, members hear `session.chat.declared`,
+// and the roster lists them as `memberChats`. Each has its own `chatChannelId`,
+// and a filter takes any of them. The filter sends
+// on its channel and drops events for every other channel before the game sees
+// them. It marks that channel open with
 // `chat.channel.active`, because the server delivers `chat.typing` only to the
 // users who have the channel open.
 export class SessionChatChannelFilter {

@@ -42,6 +42,40 @@ describe("guidanceFor", () => {
     });
 });
 describe("resolveConfig", () => {
+    it("accepts environmentId and keeps integrationId as the same value", () => {
+        const config = resolveConfig({ environmentId: "int-1" });
+        assert.equal(config.environmentId, "int-1");
+        assert.equal(config.integrationId, "int-1");
+        const record = config;
+        assert.equal(record.integrationId, "int-1");
+        const { environment: _, ...rest } = config;
+        const withoutEnvironment = rest;
+        assert.equal(withoutEnvironment.integrationId.trim(), "int-1");
+        const knownKeysOnly = true;
+        assert.equal(knownKeysOnly, true);
+        const copy = { ...config };
+        // @ts-expect-error A spread omits the non-enumerable alias, so it is not a known string.
+        const omittedAlias = copy.environmentId;
+        assert.equal(omittedAlias, undefined);
+        assert.equal(copy.integrationId, "int-1");
+        const overridden = resolveConfig({ ...config, integrationId: "override" });
+        assert.equal(overridden.environmentId, "override");
+        assert.equal(overridden.integrationId, "override");
+        assert.throws(() => resolveConfig({ environmentId: "a", integrationId: "b" }), (error) => error instanceof HaivenConfigError &&
+            error.code === "config_missing_integration_id" &&
+            /must match/.test(error.message));
+    });
+    it("requires an id in typed config and direct handoff inputs", () => {
+        assert.throws(
+        // @ts-expect-error Direct configuration requires either id, even though untyped input is still validated.
+        () => resolveConfig({ environment: "sandbox" }), (error) => error instanceof HaivenConfigError && error.code === "config_missing_integration_id");
+        const common = { entryUrl: "https://haiven.gg/connect/game", redirectUrl: "mygame://callback", host };
+        const newHandoff = { ...common, environmentId: "env-1" };
+        assert.equal(newHandoff.environmentId, "env-1");
+        // @ts-expect-error Direct handoff options require either id.
+        const missing = common;
+        assert.equal(missing, common);
+    });
     it("derives every URL from the environment preset", () => {
         const config = resolveConfig({ environment: "staging", integrationId: "int-1" });
         assert.deepEqual([config.rest, config.realtime, config.signIn, config.exchange], ["https://haiven.gg/v0", "wss://haiven.gg/v0/ws", "https://haiven.gg/connect/game", "https://haiven.gg/v0/auth/handoff/exchange"]);
@@ -64,6 +98,20 @@ describe("resolveConfig", () => {
     });
 });
 describe("HaivenClient configuration", () => {
+    it("opens the configured realtime URL with the public integration ID", () => {
+        let opened;
+        const config = parseHaivenConfig(JSON.stringify({ environment_id: "int+1", api_base_url: "https://mirror.invalid:8443/v0" }));
+        const client = new HaivenClient({
+            ...base,
+            ...config,
+            connect: (url) => {
+                opened = url;
+                return { send: () => { }, close: () => { }, onmessage: null, onclose: null, onerror: null, onopen: null };
+            },
+        });
+        client.connect();
+        assert.equal(opened, "wss://mirror.invalid:8443/v0/ws?integration_id=int%2B1");
+    });
     it("keeps the explicit baseUrl and socketUrl path unchanged", () => {
         const client = new HaivenClient({ ...base, baseUrl: "https://example.invalid/v0", socketUrl: "wss://example.invalid/v0/ws" });
         assert.equal(client.config, null);
@@ -199,5 +247,30 @@ describe("parseHaivenConfig", () => {
         assert.throws(() => parseHaivenConfig("[]"), TypeError);
         assert.throws(() => parseHaivenConfig(JSON.stringify({ integration_id: 7 })), TypeError);
         assert.throws(() => parseHaivenConfig("{"), SyntaxError);
+    });
+    it("keeps existing parsed config overrides working", () => {
+        const parsed = parseHaivenConfig(JSON.stringify({ integration_id: "original" }));
+        const legacyId = parsed.integrationId;
+        assert.equal(legacyId, "original");
+        const legacyHandoff = {
+            entryUrl: "https://haiven.gg/connect/game",
+            redirectUrl: "mygame://callback",
+            integrationId: legacyId,
+            host,
+        };
+        const handoffId = legacyHandoff.integrationId;
+        assert.equal(handoffId, legacyId);
+        assert.equal(resolveConfig({ ...parsed, integrationId: "override" }).integrationId, "override");
+        parsed.integrationId = "changed";
+        assert.equal(parsed.environmentId, "changed");
+        parsed.environmentId = "new-name";
+        assert.equal(parsed.integrationId, "new-name");
+    });
+    it("reads environment_id as the same value and keeps integration_id", () => {
+        const aliased = parseHaivenConfig(JSON.stringify({ environment_id: "int-1" }));
+        assert.equal(aliased.environmentId, "int-1");
+        assert.equal(aliased.integrationId, "int-1");
+        assert.equal(parseHaivenConfig(JSON.stringify({ integration_id: "int-1", environment_id: "int-1" })).integrationId, "int-1");
+        assert.throws(() => parseHaivenConfig(JSON.stringify({ integration_id: "a", environment_id: "b" })), (error) => error instanceof TypeError && /must match/.test(error.message));
     });
 });

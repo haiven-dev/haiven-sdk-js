@@ -20,6 +20,8 @@ export const SDK_ERROR_CODE = {
     RealtimeOpenedBeforeConnect: "realtime_opened_before_connect",
     MainThreadRequired: "main_thread_required",
     TransportUnreachable: "transport_unreachable",
+    /** The SDK cannot identify the game because its environment ID is missing or invalid. */
+    ConfigInvalidEnvironmentId: "config_invalid_environment_id",
 };
 const REGISTERED = new Set(Object.values(SDK_ERROR_CODE));
 /** Whether this binding was compiled knowing the value. Never a parse gate. */

@@ -54,6 +54,7 @@ export const MESSAGE_TYPE = {
     SessionMemberLeft: "session.member.left",
     SessionUpdated: "session.updated",
     SessionClosed: "session.closed",
+    SessionChatDeclared: "session.chat.declared",
     P2pSignal: "p2p.signal",
     P2pSignalReceived: "p2p.signal.received",
     P2pSignalAck: "p2p.signal.ack",

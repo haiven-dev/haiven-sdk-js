@@ -21,7 +21,7 @@ export * from "./ws/generated.js";
 export type { SessionClose, SessionCloseKind, SessionEvent, SessionOptions, SessionState, WsAwaitableRequestType, WsReply, WsRequestOptions, } from "./ws/session.js";
 export type { ClientFrame, DroppedFrames, RawServerFrame, ServerFrame, SocketLike, } from "./ws/protocol.js";
 export { HaivenConfigError, describeError, guidanceFor, parseHaivenConfig, resolveConfig } from "./guidance.js";
-export type { ErrorGuidance, GuidanceAction, GuidanceOptions, GuidanceSurface, HaivenConfig, ResolvedHaivenConfig, SdkErrorCode, } from "./guidance.js";
+export type { ErrorGuidance, GuidanceAction, GuidanceOptions, GuidanceSurface, HaivenConfig, HaivenConfigInput, ResolvedHaivenConfig, SdkErrorCode, } from "./guidance.js";
 export type { HandoffErrorOptions } from "./handoff/credential.js";
 export { OpenCodec } from "./wire/code.js";
 export type { ParsedCode } from "./wire/code.js";
@@ -30,8 +30,8 @@ export type { DecodeErrorCode } from "./wire/json.js";
 export { TelemetryReporter, type TelemetryConsent, type TelemetryDiagnostic, type TelemetryEnvironment, type TelemetryErrorDetails, type TelemetryPlatform, type TelemetryReporterOptions, type TelemetryRuntime, type TelemetryTransport, } from "./telemetry.js";
 /**
  * The two explicit URLs, given together. A client names both or neither:
- * without `environment` or `integrationId` there is nothing to derive the
- * missing one from, so construction refuses half a pair.
+ * without `environment`, `environmentId`, or `integrationId` there is nothing
+ * to derive the missing one from, so construction refuses half a pair.
  */
 export type HaivenClientUrls = {
     /**
@@ -39,30 +39,38 @@ export type HaivenClientUrls = {
      *
      * Explicit for the reason F17 recorded: the relative `/v0` two shipped
      * clients use is not portable off the serving origin. Leave it out and
-     * name `environment` and `integrationId` instead to have the preset
+     * name `environment` and `environmentId` (or its alias `integrationId`) instead to have the preset
      * derive it; `apiBaseUrl` overrides that.
      */
     baseUrl: string;
     /**
      * The socket URL. Separate from `baseUrl` rather than derived from it,
      * because a deployment that terminates the socket somewhere else has to
-     * be able to say so.
+     * be able to say so. Opened as given. A page on another origin needs
+     * `integration_id`, the public integration id, or Haiven refuses the
+     * upgrade.
      */
     socketUrl: string;
 } | {
     baseUrl?: undefined;
-    /** Overrides the realtime URL the environment preset derives. */
+    /**
+     * Overrides the realtime URL the environment preset derives. Opened as
+     * given, so a page on another origin needs `integration_id` on it.
+     * Leave this unset and the client adds that query to the preset URL.
+     */
     socketUrl?: string;
 };
 export type HaivenClientOptions = HaivenClientUrls & {
     /**
-     * Copied from the config you download in Studio at https://haiven.gg. With `integrationId`, the client derives its
+     * Copied from the config you download in Studio at https://haiven.gg. With `environmentId`, the client derives its
      * REST, realtime, sign-in and exchange URLs from that config, and validates
      * the configuration at construction with no network call: a bad value
      * throws `HaivenConfigError` with an SDK code.
      */
     environment?: string;
-    /** The public integration id from Studio > SDK. */
+    /** The public environment id from Studio. `integrationId` is the same value. */
+    environmentId?: string;
+    /** Alias of `environmentId`. The same value. Not removed. */
     integrationId?: string;
     /** The sign-in redirect registered on the integration. */
     redirectUri?: string;
@@ -108,8 +116,9 @@ export type HaivenClientOptions = HaivenClientUrls & {
     retainEvents?: SessionOptions["retainEvents"];
 };
 /**
- * What `createHandoff` takes. The entry URL, integration id and redirect come
- * from the client's configuration when it has one.
+ * What `createHandoff` takes. The entry URL, environment id and redirect come
+ * from the client's configuration when it has one. `integrationId` remains the
+ * alias of `environmentId`.
  */
 export type HandoffOptions = Omit<HandoffCoordinatorOptions, "entryUrl" | "integrationId" | "redirectUrl"> & Partial<Pick<HandoffCoordinatorOptions, "entryUrl" | "integrationId" | "redirectUrl">>;
 /**

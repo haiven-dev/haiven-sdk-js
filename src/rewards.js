@@ -10,7 +10,7 @@
 // to the next attempt; a final answer (recorded, or refused) releases it.
 //
 // A claim is `client_reported` until the game's server confirms it with its
-// integration key (or grants it outright), after which it is `server_confirmed`.
+// environment key (or grants it outright), after which it is `server_confirmed`.
 // `refresh` reads a recorded claim's current confirmation by repeating it under
 // its own claim id, which the service answers with the recorded claim and never
 // records twice. Nothing here throws on a network or service failure: the outcome
@@ -233,25 +233,29 @@ function loadSaved(options) {
     return saved;
 }
 /**
- * A game server's grant of one reward to a player (POST /integrations/rewards/claims),
- * recorded as `server_confirmed`. `serverApi` must send the integration key in
- * `X-Haiven-Integration-Key` — a key that never ships in a game client. Keep
- * `claimId` across your own retries.
+ * A game server's grant of one reward to a player (POST /environments/rewards/claims),
+ * recorded as `server_confirmed`. `serverApi` must send the server key in
+ * `X-Haiven-Environment-Key` — a key that never ships in a game client.
+ * `X-Haiven-Integration-Key` is its deprecated alias through the Haiven SDK
+ * v0.1.0 general release after the previews. Retirement can be tested in the
+ * v0.2.0 previews after consumer migration and contract compatibility checks.
+ * While a Haiven API you call may predate the new name, send the same key in
+ * both headers, never two different keys. Keep `claimId` across your own retries.
  */
 export function grantReward(serverApi, grant) {
     if (!grant.userId || !grant.rewardRef || !grant.claimId)
         throw new TypeError("userId, rewardRef and claimId are required");
-    return settle(() => serverApi.postIntegrationsRewardsClaims({ body: grant }));
+    return settle(() => serverApi.postEnvironmentsRewardsClaims({ body: grant }));
 }
 /**
  * A game server's confirmation of a claim the player's client made
- * (POST /integrations/rewards/claims/{claim_id}/confirm), with the integration
+ * (POST /environments/rewards/claims/{claim_id}/confirm), with the environment
  * key. Confirming twice returns the confirmed claim.
  */
 export function confirmReward(serverApi, claimId) {
     if (!claimId)
         throw new TypeError("a claimId is required");
-    return settle(() => serverApi.postIntegrationsRewardsClaimsClaimIdConfirm({ claimId }));
+    return settle(() => serverApi.postEnvironmentsRewardsClaimsClaimIdConfirm({ claimId }));
 }
 /** A recorded claim's confirmation; a value minted after this build is never read as confirmed. */
 export function rewardConfirmation(confirmation) {

@@ -2,6 +2,7 @@
 // confirmation. The same rules as the .NET RewardClaims and the C++ FRewardClaims.
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
+import { HaivenConfigError } from "../src/guidance.js";
 import { RestClient, RestError } from "../src/rest/client.js";
 import { findPlayerStatus, founderStatus, getGameAccess } from "../src/player-access.js";
 import { RestApi } from "../src/rest/generated.js";
@@ -60,6 +61,16 @@ function claims(replies) {
     return { rewards, claimed, ...peer };
 }
 describe("reward claims", () => {
+    it("keeps the sandbox scope on eligibility and recorded rewards", async () => {
+        const { rewards } = claims([
+            respond(200, { eligible: true, sandbox: true, statuses: [] }),
+            respond(201, { ...recorded("claim-1", "client_reported"), sandbox: true }),
+            respond(201, recorded("claim-2", "client_reported")),
+        ]);
+        assert.equal((await rewards.eligibility())?.sandbox, true);
+        assert.equal((await rewards.claim("hat")).claim?.sandbox, true);
+        assert.equal((await rewards.claim("hat")).claim?.sandbox, undefined);
+    });
     it("keeps Phase 1 game access, empty success, open errors, and statuses distinct", async () => {
         const { api, sent } = server([
             respond(200, { access: true, basis: "free", permanent: true, refundHold: false }),
@@ -72,11 +83,11 @@ describe("reward claims", () => {
         const error = await getGameAccess(api).catch((failure) => failure);
         assert.ok(error instanceof RestError);
         assert.equal(error.code?.value, "auth_backend_changed", "an unlisted error code stays open");
-        const unbound = new RestApi({ request: async () => assert.fail("nothing is sent"), url: (path) => path });
-        await assert.rejects(getGameAccess(unbound), /environment id/, "no environment id rejects before sending");
-        for (const environmentId of ["boss-room", "100427-K3F9X2M7Q4WD", "012345-k3f9x2m7q4wd", "100427-k3f9x2m7q4w"]) {
+        for (const environmentId of [undefined, "boss-room", "100427-K3F9X2M7Q4WD", "012345-k3f9x2m7q4wd", "100427-k3f9x2m7q4w"]) {
             const refused = new RestApi({ request: async () => assert.fail("nothing is sent"), url: (path) => path }, environmentId);
-            await assert.rejects(getGameAccess(refused), /environment id/, `${environmentId} is not an environment id`);
+            await assert.rejects(getGameAccess(refused), (error) => error instanceof HaivenConfigError
+                && error.code === "config_invalid_environment_id"
+                && error.guidance.id === "config.environment-id-invalid");
         }
         const eligibility = {
             eligible: false,
@@ -357,18 +368,18 @@ describe("reward claims", () => {
     });
 });
 describe("server grant and confirmation", () => {
-    it("grants and confirms through the integration routes", async () => {
+    it("grants and confirms through the environment routes", async () => {
         const { api, sent } = server([
             respond(201, recorded("g-1", "server_confirmed")),
             respond(200, recorded("claim 1", "server_confirmed")),
             refusal(404, "not_found"),
         ]);
         const granted = await grantReward(api, { userId: "u-1", rewardRef: "hat", claimId: "g-1" });
-        assert.equal(sent[0].url, "https://api.example/v0/integrations/rewards/claims");
+        assert.equal(sent[0].url, "https://api.example/v0/environments/rewards/claims");
         assert.deepEqual(JSON.parse(sent[0].body ?? ""), { userId: "u-1", rewardRef: "hat", claimId: "g-1" });
         assert.equal(granted.confirmation, "server_confirmed");
         const confirmed = await confirmReward(api, "claim 1");
-        assert.equal(sent[1].url, "https://api.example/v0/integrations/rewards/claims/claim%201/confirm");
+        assert.equal(sent[1].url, "https://api.example/v0/environments/rewards/claims/claim%201/confirm");
         assert.equal(confirmed.result, "claimed");
         const missing = await confirmReward(api, "other");
         assert.equal(missing.result, "not_found");

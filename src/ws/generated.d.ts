@@ -86,6 +86,8 @@ export declare const WsTypes: {
     readonly Pong: "pong";
     /** `presence.updated`: a server event. */
     readonly PresenceUpdated: "presence.updated";
+    /** `session.chat.declared`: a server event. */
+    readonly SessionChatDeclared: "session.chat.declared";
     /** `session.closed`: a server event. */
     readonly SessionClosed: "session.closed";
     /** `session.member.joined`: a server event. */
@@ -130,6 +132,7 @@ export type WsEventPayloads = {
     "p2p.signal.ack": V0.P2pSignalAckEvent;
     "p2p.signal.received": V0.P2pSignalReceived;
     "presence.updated": V0.Presence;
+    "session.chat.declared": V0.SessionChatDeclared;
     "session.closed": V0.SessionClosed;
     "session.member.joined": V0.SessionMemberJoined;
     "session.member.left": V0.SessionMemberLeft;
@@ -235,7 +238,7 @@ export declare class WsApi {
      *
      * Schema: chat-active-channel/v0
      *
-     * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, forbidden, internal_error, invalid_payload, jurisdiction_prohibited, not_channel_member, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatChannelActive(payload: V0.ChatActiveChannel): ClientFrame;
     /**
@@ -243,7 +246,7 @@ export declare class WsApi {
      *
      * Schema: chat-edit-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): emoji_not_owned, forbidden, internal_error, invalid_emoji, invalid_payload, message_not_found.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, emoji_not_owned, forbidden, internal_error, invalid_emoji, invalid_payload, jurisdiction_prohibited, message_not_found, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatEdit(payload: V0.ChatEditRequest): ClientFrame;
     /**
@@ -251,7 +254,7 @@ export declare class WsApi {
      *
      * Schema: chat-send-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, emoji_not_owned, forbidden, internal_error, invalid_channel_id, invalid_emoji, invalid_parent_message_id, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, emoji_not_owned, forbidden, internal_error, invalid_channel_id, invalid_emoji, invalid_parent_message_id, invalid_payload, jurisdiction_prohibited, not_channel_member, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatSend(payload: V0.ChatSendRequest): ClientFrame;
     /**
@@ -259,7 +262,7 @@ export declare class WsApi {
      *
      * Schema: chat-typing/v0
      *
-     * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, forbidden, internal_error, invalid_payload, jurisdiction_prohibited, not_channel_member, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatTyping(payload: V0.ChatTyping): ClientFrame;
     /**
@@ -530,6 +533,12 @@ export declare class WsEventRouter {
      * Schema: presence/v0
      */
     onPresenceUpdated(handler: WsEventHandler<"presence.updated">): () => void;
+    /**
+     * `session.chat.declared`, carrying V0.SessionChatDeclared.
+     *
+     * Schema: session-chat-declared/v0
+     */
+    onSessionChatDeclared(handler: WsEventHandler<"session.chat.declared">): () => void;
     /**
      * `session.closed`, carrying V0.SessionClosed.
      *

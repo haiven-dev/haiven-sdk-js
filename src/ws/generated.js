@@ -84,6 +84,8 @@ export const WsTypes = {
     Pong: "pong",
     /** `presence.updated`: a server event. */
     PresenceUpdated: "presence.updated",
+    /** `session.chat.declared`: a server event. */
+    SessionChatDeclared: "session.chat.declared",
     /** `session.closed`: a server event. */
     SessionClosed: "session.closed",
     /** `session.member.joined`: a server event. */
@@ -111,7 +113,7 @@ export class WsApi {
      *
      * Schema: chat-active-channel/v0
      *
-     * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, forbidden, internal_error, invalid_payload, jurisdiction_prohibited, not_channel_member, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatChannelActive(payload) {
         return this.send("chat.channel.active", payload);
@@ -121,7 +123,7 @@ export class WsApi {
      *
      * Schema: chat-edit-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): emoji_not_owned, forbidden, internal_error, invalid_emoji, invalid_payload, message_not_found.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, emoji_not_owned, forbidden, internal_error, invalid_emoji, invalid_payload, jurisdiction_prohibited, message_not_found, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatEdit(payload) {
         return this.send("chat.edit", payload);
@@ -131,7 +133,7 @@ export class WsApi {
      *
      * Schema: chat-send-request/v0
      *
-     * Error codes (open: an unlisted code is still possible): client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, emoji_not_owned, forbidden, internal_error, invalid_channel_id, invalid_emoji, invalid_parent_message_id, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, client_message_id_conflict, client_message_id_invalid, content_required, content_too_long, emoji_not_owned, forbidden, internal_error, invalid_channel_id, invalid_emoji, invalid_parent_message_id, invalid_payload, jurisdiction_prohibited, not_channel_member, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatSend(payload) {
         return this.send("chat.send", payload);
@@ -141,7 +143,7 @@ export class WsApi {
      *
      * Schema: chat-typing/v0
      *
-     * Error codes (open: an unlisted code is still possible): forbidden, internal_error, invalid_payload, not_channel_member.
+     * Error codes (open: an unlisted code is still possible): age_assurance_unavailable, age_verification_required, child_lite_access_available, forbidden, internal_error, invalid_payload, jurisdiction_prohibited, not_channel_member, own_age_verification_required, parental_consent_required, player_opt_in_required.
      */
     chatTyping(payload) {
         return this.send("chat.typing", payload);
@@ -502,6 +504,14 @@ export class WsEventRouter {
      */
     onPresenceUpdated(handler) {
         return this.on("presence.updated", handler);
+    }
+    /**
+     * `session.chat.declared`, carrying V0.SessionChatDeclared.
+     *
+     * Schema: session-chat-declared/v0
+     */
+    onSessionChatDeclared(handler) {
+        return this.on("session.chat.declared", handler);
     }
     /**
      * `session.closed`, carrying V0.SessionClosed.

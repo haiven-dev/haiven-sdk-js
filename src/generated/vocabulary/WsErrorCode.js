@@ -72,11 +72,17 @@ export const WS_ERROR_CODE = {
     JurisdictionProhibited: "jurisdiction_prohibited",
     OwnAgeVerificationRequired: "own_age_verification_required",
     ChildLiteAccessAvailable: "child_lite_access_available",
+    /** The player can turn this feature on themselves and has not. */
+    PlayerOptInRequired: "player_opt_in_required",
     ParentalConsentDenied: "parental_consent_denied",
     ClientClosedRequest: "client_closed_request",
     SessionNotFound: "session_not_found",
     PeerNotInSession: "peer_not_in_session",
     RelayUnavailable: "relay_unavailable",
+    /** The account is disabled until it is re-enabled. */
+    AccountDisabled: "account_disabled",
+    /** The account is banned until the ban ends or is lifted. */
+    AccountBanned: "account_banned",
 };
 const REGISTERED = new Set(Object.values(WS_ERROR_CODE));
 /** Whether this binding was compiled knowing the value. Never a parse gate. */

@@ -32,6 +32,8 @@ export declare namespace V0 {
     type ChatSendRequest = import("./v0/ChatSendRequest.js").ChatSendRequest;
     type ChatTyping = import("./v0/ChatTyping.js").ChatTyping;
     type ContentSafetyInput = import("./v0/ContentSafetyInput.js").ContentSafetyInput;
+    type DepotBuild = import("./v0/DepotBuild.js").DepotBuild;
+    type DepotBuildLaunch = import("./v0/DepotBuild.js").DepotBuildLaunch;
     type EntitlementsUpdated = import("./v0/EntitlementsUpdated.js").EntitlementsUpdated;
     type ErrorGuidance = import("./v0/ErrorGuidance.js").ErrorGuidance;
     type ErrorGuidanceCategoriesItem = import("./v0/ErrorGuidance.js").ErrorGuidanceCategoriesItem;
@@ -71,6 +73,7 @@ export declare namespace V0 {
     type PresenceStatus = import("./v0/Presence.js").PresenceStatus;
     type PresenceStatusEmoji = import("./v0/Presence.js").PresenceStatusEmoji;
     type SafetyBundleManifest = import("./v0/SafetyBundleManifest.js").SafetyBundleManifest;
+    type SessionChatDeclared = import("./v0/SessionChatDeclared.js").SessionChatDeclared;
     type SessionClosed = import("./v0/SessionClosed.js").SessionClosed;
     type SessionMemberJoined = import("./v0/SessionMemberJoined.js").SessionMemberJoined;
     type SessionMemberLeft = import("./v0/SessionMemberLeft.js").SessionMemberLeft;
@@ -86,6 +89,8 @@ export declare namespace V0 {
     type SetupManifestEnginesItemConfigFile = import("./v0/SetupManifest.js").SetupManifestEnginesItemConfigFile;
     type SetupManifestEnginesItemInstall = import("./v0/SetupManifest.js").SetupManifestEnginesItemInstall;
     type SetupManifestEnginesItemStepsItem = import("./v0/SetupManifest.js").SetupManifestEnginesItemStepsItem;
+    type SignedDepotBuild = import("./v0/SignedDepotBuild.js").SignedDepotBuild;
+    type SignedDepotBuildSignaturesItem = import("./v0/SignedDepotBuild.js").SignedDepotBuildSignaturesItem;
     type WsAuthExpiredDropped = import("./v0/WsAuthExpiredDropped.js").WsAuthExpiredDropped;
     type WsAuthExpiredDroppedTypesItem = import("./v0/WsAuthExpiredDropped.js").WsAuthExpiredDroppedTypesItem;
     type WsAuthRequest = import("./v0/WsAuthRequest.js").WsAuthRequest;

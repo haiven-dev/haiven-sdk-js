@@ -120,10 +120,14 @@ export declare class RewardClaims {
     private send;
 }
 /**
- * A game server's grant of one reward to a player (POST /integrations/rewards/claims),
- * recorded as `server_confirmed`. `serverApi` must send the integration key in
- * `X-Haiven-Integration-Key` — a key that never ships in a game client. Keep
- * `claimId` across your own retries.
+ * A game server's grant of one reward to a player (POST /environments/rewards/claims),
+ * recorded as `server_confirmed`. `serverApi` must send the server key in
+ * `X-Haiven-Environment-Key` — a key that never ships in a game client.
+ * `X-Haiven-Integration-Key` is its deprecated alias through the Haiven SDK
+ * v0.1.0 general release after the previews. Retirement can be tested in the
+ * v0.2.0 previews after consumer migration and contract compatibility checks.
+ * While a Haiven API you call may predate the new name, send the same key in
+ * both headers, never two different keys. Keep `claimId` across your own retries.
  */
 export declare function grantReward(serverApi: RestApi, grant: {
     userId: string;
@@ -132,7 +136,7 @@ export declare function grantReward(serverApi: RestApi, grant: {
 }): Promise<RewardClaimOutcome>;
 /**
  * A game server's confirmation of a claim the player's client made
- * (POST /integrations/rewards/claims/{claim_id}/confirm), with the integration
+ * (POST /environments/rewards/claims/{claim_id}/confirm), with the environment
  * key. Confirming twice returns the confirmed claim.
  */
 export declare function confirmReward(serverApi: RestApi, claimId: string): Promise<RewardClaimOutcome>;

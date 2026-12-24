@@ -1,3 +1,4 @@
+import { type EnvironmentIdInput } from "../guidance.js";
 import type { RestClient, TokenStore } from "../rest/client.js";
 export { HandoffError } from "./credential.js";
 export type Awaitable<T> = T | Promise<T>;
@@ -24,6 +25,9 @@ export type HandoffHost = HandoffCrypto & {
 export type HandoffCoordinatorOptions = {
     /** First-party page that completes login, normally `/connect/game`. */
     entryUrl: string;
+    /** The public environment id. `integrationId` is the same value. */
+    environmentId?: string;
+    /** Alias of `environmentId`. The same value. Not removed. */
     integrationId: string;
     redirectUrl: string;
     host: HandoffHost;
@@ -39,6 +43,8 @@ export type HandoffCoordinatorOptions = {
      */
     environment?: string;
 };
+/** Handoff input may name the id with either property. */
+export type HandoffCoordinatorInput = Omit<HandoffCoordinatorOptions, "environmentId" | "integrationId"> & EnvironmentIdInput;
 export type HandoffStart = {
     authorizationUrl: string;
     state: string;
@@ -72,7 +78,7 @@ export declare class HandoffCoordinator {
     private readonly tokens;
     private readonly linkedListeners;
     private readonly options;
-    constructor(rest: RestClient, tokens: TokenStore, options: HandoffCoordinatorOptions);
+    constructor(rest: RestClient, tokens: TokenStore, options: HandoffCoordinatorInput);
     beginLogin(): Promise<HandoffStart>;
     /**
      * Reuses the credential the token store saved, so a restart does not send

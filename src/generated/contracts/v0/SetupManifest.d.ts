@@ -35,7 +35,7 @@ export type SetupManifestEnginesItemStepsItem = {
      */
     studio?: string;
     /**
-     * The docs path, relative to the environment's docs origin, that explains the step.
+     * The docs path, relative to the Haiven deployment's docs origin, that explains the step.
      */
     docs: string;
 };
@@ -120,11 +120,11 @@ export type SetupManifestConfigKeysItem = {
     description: string;
 };
 /**
- * One item in environments. Every environment a game can be configured for, including ones that are not available yet.
+ * One item in environments. Every Haiven deployment preset a game can be configured for, including ones that are not available yet.
  */
 export type SetupManifestEnvironmentsItem = {
     /**
-     * The environment name a game config uses.
+     * The Haiven deployment preset name a game config uses.
      */
     id: string;
     /**
@@ -132,11 +132,11 @@ export type SetupManifestEnvironmentsItem = {
      */
     title: string;
     /**
-     * The environment value the server records on an integration.
+     * The Haiven deployment code for this preset: sbx, stg, or prd.
      */
     integration_environment: string;
     /**
-     * Whether games can use this environment now. An SDK refuses an unavailable one at construction with environment_not_available.
+     * Whether games can use this Haiven deployment now. An SDK refuses an unavailable one at construction with environment_not_available.
      */
     available: boolean;
     /**
@@ -148,16 +148,16 @@ export type SetupManifestEnvironmentsItem = {
      */
     host?: string;
     /**
-     * The https origin of the docs for this environment; guidance docs paths are appended to it.
+     * The https origin of the docs for this Haiven deployment; guidance docs paths are appended to it.
      */
     docs_origin?: string;
     /**
-     * Why the environment is limited or unavailable.
+     * Why the Haiven deployment is limited or unavailable.
      */
     note?: string;
 };
 /**
- * How an SDK derives each URL from an available environment's origin and host.
+ * How an SDK derives each URL from an available Haiven deployment's origin and host.
  */
 export type SetupManifestUrlTemplates = {
     /**
@@ -178,7 +178,7 @@ export type SetupManifestUrlTemplates = {
     exchange: string;
 };
 /**
- * The ordered setup a game developer follows per engine, and the environment presets an SDK derives its URLs from, so the SDKs, the CLI, the docs and Studio show the same steps.
+ * The ordered setup a game developer follows per engine, and the Haiven deployment presets an SDK derives its URLs from, so the SDKs, the CLI, the docs and Studio show the same steps.
  */
 export type SetupManifest = {
     /**
@@ -186,15 +186,15 @@ export type SetupManifest = {
      */
     guidance_version: unknown;
     /**
-     * The environment a config without an environment uses. An integration belongs to the environment of the Studio it is created in.
+     * The Haiven deployment preset used when a config has no environment value.
      */
     default_environment: string;
     /**
-     * How an SDK derives each URL from an available environment's origin and host.
+     * How an SDK derives each URL from an available Haiven deployment's origin and host.
      */
     url_templates: SetupManifestUrlTemplates;
     /**
-     * Every environment a game can be configured for, including ones that are not available yet.
+     * Every Haiven deployment preset a game can be configured for, including ones that are not available yet.
      */
     environments: SetupManifestEnvironmentsItem[];
     /**

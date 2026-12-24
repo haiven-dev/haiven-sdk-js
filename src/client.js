@@ -31,7 +31,7 @@ import { RestClient } from "./rest/client.js";
 import { HandoffCoordinator } from "./handoff/core.js";
 import { Session } from "./ws/session.js";
 import { OpenCodec } from "./wire/code.js";
-import { HaivenConfigError, resolveConfig } from "./guidance.js";
+import { HaivenConfigError, environmentIdAlias, resolveConfig } from "./guidance.js";
 import { HandoffError } from "./handoff/credential.js";
 export { HaivenTransportError, RestClient, RestError } from "./rest/client.js";
 export * from "./handoff/index.js";
@@ -74,19 +74,23 @@ export class HaivenClient {
         // with its SDK code rather than at the first request. Only both explicit
         // URLs, with no environment or integration, skip the preset.
         const explicit = options.baseUrl !== undefined && options.socketUrl !== undefined;
-        const configured = options.environment !== undefined || options.integrationId !== undefined || !explicit;
-        if (configured && options.environment === undefined && options.integrationId === undefined) {
+        const id = environmentIdAlias(options.environmentId, options.integrationId);
+        if (id.conflict) {
+            throw new HaivenConfigError("config_missing_integration_id", "environmentId and integrationId must match.", { environment: options.environment });
+        }
+        const configured = options.environment !== undefined || id.id !== undefined || !explicit;
+        if (configured && options.environment === undefined && id.id === undefined) {
             if (options.baseUrl !== undefined || options.socketUrl !== undefined) {
                 // Half an explicit pair: there is no preset to derive the other URL
-                // from, so this is a configuration with no integration, not one
+                // from, so this is a configuration with no id, not one
                 // that opens its socket on an empty URL later.
-                throw new HaivenConfigError("config_missing_integration_id", "Pass both baseUrl and socketUrl, or set integrationId (and environment) to derive them.");
+                throw new HaivenConfigError("config_missing_integration_id", "Pass both baseUrl and socketUrl, or set environmentId (and environment) to derive them.");
             }
         }
         this.config = configured
             ? resolveConfig({
                 environment: options.environment,
-                integrationId: options.integrationId ?? "",
+                integrationId: id.id ?? "",
                 redirectUri: options.redirectUri,
                 appId: options.appId,
                 apiBaseUrl: options.apiBaseUrl ?? options.baseUrl,
@@ -94,7 +98,14 @@ export class HaivenClient {
             : null;
         // Without a configuration both explicit URLs are present (checked above).
         this.baseUrl = this.config?.rest ?? options.baseUrl;
-        this.socketUrl = options.socketUrl ?? this.config.realtime;
+        if (options.socketUrl != null) {
+            this.socketUrl = options.socketUrl;
+        }
+        else {
+            const { realtime, integrationId } = this.config;
+            // The upgrade needs the integration's allowed web origins before the socket authenticates.
+            this.socketUrl = `${realtime}?integration_id=${encodeURIComponent(integrationId)}`;
+        }
         // One codec for both transports. Two would be two answers to "do we
         // recognise this code", and the interesting failure is when they differ.
         this.codec = new OpenCodec(options.vocabulary);
@@ -105,7 +116,7 @@ export class HaivenClient {
             refresh: options.refresh,
             codes: this.codec,
             environment: this.config?.environment,
-            environmentId: options.integrationId,
+            environmentId: this.config?.environmentId,
         });
     }
     /** The live session, or null before {@link connect} or after {@link close}. */
@@ -143,21 +154,28 @@ export class HaivenClient {
      */
     createHandoff(options) {
         const entryUrl = options.entryUrl ?? this.config?.signIn;
-        const integrationId = options.integrationId ?? this.config?.integrationId;
+        const id = environmentIdAlias(options.environmentId, options.integrationId);
+        const environment = options.environment ?? this.config?.environment;
+        if (id.conflict) {
+            throw new HaivenConfigError("config_missing_integration_id", "environmentId and integrationId must match.", {
+                environment,
+            });
+        }
+        const integrationId = id.id ?? this.config?.integrationId;
         const redirectUrl = options.redirectUrl ?? this.config?.redirectUri;
         if (entryUrl === undefined) {
             throw new HaivenConfigError("config_invalid_base_url", "createHandoff needs an entryUrl or a configured environment.");
         }
         if (integrationId === undefined) {
-            throw new HaivenConfigError("config_missing_integration_id", "createHandoff needs an integrationId.");
+            throw new HaivenConfigError("config_missing_integration_id", "createHandoff needs an environmentId.");
         }
-        const environment = options.environment ?? this.config?.environment;
         if (redirectUrl === undefined) {
             throw new HandoffError("createHandoff needs a redirectUrl or a configured redirectUri.", { environment });
         }
         return new HandoffCoordinator(this.rest, this.options.tokens, {
             ...options,
             entryUrl,
+            environmentId: integrationId,
             integrationId,
             redirectUrl,
             ...(environment === undefined ? {} : { environment }),

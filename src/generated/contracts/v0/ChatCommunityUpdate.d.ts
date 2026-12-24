@@ -22,4 +22,8 @@ export type ChatCommunityUpdate = {
      * The URL of the chat community cover image, or null when it has no cover.
      */
     coverUrl: string;
+    /**
+     * The player who owns the chat community, or null when a studio owns it.
+     */
+    ownerUserId: string | null;
 };

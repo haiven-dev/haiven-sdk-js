@@ -1,3 +1,4 @@
+import { environmentIdAlias } from "../guidance.js";
 import { HandoffError, parseCredential } from "./credential.js";
 export { HandoffError } from "./credential.js";
 const DEFAULT_TRANSACTION_LIFETIME_MS = 15 * 60 * 1_000;
@@ -24,8 +25,17 @@ export class HandoffCoordinator {
     constructor(rest, tokens, options) {
         this.rest = rest;
         this.tokens = tokens;
+        const id = environmentIdAlias(options.environmentId, options.integrationId);
+        if (id.conflict) {
+            throw new HandoffError("environmentId and integrationId must match.", {
+                code: "config_missing_integration_id",
+                environment: options.environment,
+            });
+        }
         this.options = {
             ...options,
+            environmentId: id.id,
+            integrationId: id.id ?? "",
             transactionLifetimeMs: options.transactionLifetimeMs ?? DEFAULT_TRANSACTION_LIFETIME_MS,
             now: options.now ?? Date.now,
         };
@@ -150,7 +160,7 @@ export class HandoffCoordinator {
             body: {
                 code,
                 code_verifier: transaction.codeVerifier,
-                integration_id: this.options.integrationId,
+                integration_id: this.options.integrationId ?? "",
                 redirect_uri: this.options.redirectUrl,
             },
         });
@@ -193,7 +203,7 @@ export class HandoffCoordinator {
     }
     buildAuthorizationUrl(state, challenge) {
         const url = new URL(this.options.entryUrl);
-        url.searchParams.set("integration_id", this.options.integrationId);
+        url.searchParams.set("integration_id", this.options.integrationId ?? "");
         url.searchParams.set("completion", "redirect");
         url.searchParams.set("redirect_uri", this.options.redirectUrl);
         url.searchParams.set("state", state);
@@ -301,8 +311,8 @@ function validateOptions(options) {
     const redirect = absoluteUrl(options.redirectUrl, "The handoff redirect URL must be absolute.", environment);
     if (redirect.hash)
         throw new HandoffError("The handoff redirect URL must not contain a fragment.", { environment });
-    if (!options.integrationId.trim()) {
-        throw new HandoffError("A handoff integration id is required.", { code: "config_missing_integration_id", environment });
+    if (!options.integrationId?.trim()) {
+        throw new HandoffError("A handoff environment id is required.", { code: "config_missing_integration_id", environment });
     }
     if (!(options.transactionLifetimeMs > 0)) {
         throw new HandoffError("The handoff transaction lifetime must be positive.", { environment });

@@ -5,7 +5,7 @@
 //
 // The set is open: an unrecognised value is one this binding predates, not an
 // invalid one. Never reject on it.
-export type MessageType = "ping" | "pong" | "auth" | "auth.success" | "auth.failure" | "auth.expired" | "auth.expired.dropped" | "chat.send" | "chat.edit" | "chat.channel.active" | "chat.typing" | "chat.message" | "chat.message.updated" | "chat.message.deleted" | "chat.message.moderated" | "chat.message.reaction" | "chat.dm.new" | "chat.dm.left" | "chat.community.updated" | "chat.community.deleted" | "chat.community.member.joined" | "chat.community.member.left" | "chat.channel" | "chat.channel.updated" | "chat.channel.deleted" | "chat.channel.removed" | "notifications.update" | "notifications.read" | "notifications.get" | "notifications.list" | "notifications.list.unread" | "notifications.new" | "notifications.delete" | "presence.updated" | "friends.request.new" | "friends.request.accepted" | "friends.removed" | "account.identity.linked" | "account.identity.link.failed" | "agegate.updated" | "entitlements.updated" | "motd" | "session.resume" | "session.peer.connected" | "session.member.joined" | "session.member.left" | "session.updated" | "session.closed" | "p2p.signal" | "p2p.signal.received" | "p2p.signal.ack" | "p2p.ice.servers" | (string & {});
+export type MessageType = "ping" | "pong" | "auth" | "auth.success" | "auth.failure" | "auth.expired" | "auth.expired.dropped" | "chat.send" | "chat.edit" | "chat.channel.active" | "chat.typing" | "chat.message" | "chat.message.updated" | "chat.message.deleted" | "chat.message.moderated" | "chat.message.reaction" | "chat.dm.new" | "chat.dm.left" | "chat.community.updated" | "chat.community.deleted" | "chat.community.member.joined" | "chat.community.member.left" | "chat.channel" | "chat.channel.updated" | "chat.channel.deleted" | "chat.channel.removed" | "notifications.update" | "notifications.read" | "notifications.get" | "notifications.list" | "notifications.list.unread" | "notifications.new" | "notifications.delete" | "presence.updated" | "friends.request.new" | "friends.request.accepted" | "friends.removed" | "account.identity.linked" | "account.identity.link.failed" | "agegate.updated" | "entitlements.updated" | "motd" | "session.resume" | "session.peer.connected" | "session.member.joined" | "session.member.left" | "session.updated" | "session.closed" | "session.chat.declared" | "p2p.signal" | "p2p.signal.received" | "p2p.signal.ack" | "p2p.ice.servers" | (string & {});
 export declare const MESSAGE_TYPE: {
     readonly Ping: "ping";
     readonly Pong: "pong";
@@ -55,6 +55,7 @@ export declare const MESSAGE_TYPE: {
     readonly SessionMemberLeft: "session.member.left";
     readonly SessionUpdated: "session.updated";
     readonly SessionClosed: "session.closed";
+    readonly SessionChatDeclared: "session.chat.declared";
     readonly P2pSignal: "p2p.signal";
     readonly P2pSignalReceived: "p2p.signal.received";
     readonly P2pSignalAck: "p2p.signal.ack";

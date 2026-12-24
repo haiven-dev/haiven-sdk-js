@@ -52,6 +52,10 @@ export type OfflineEntitlementsSnapshot = {
      */
     sub: string;
     /**
+     * The public App ID of the game the snapshot is for. Absent on a snapshot signed before this name was added.
+     */
+    appId?: number;
+    /**
      * The integration of the game credential the snapshot was signed for.
      */
     integrationId: string;

@@ -169,6 +169,8 @@ export const ERROR_CODE = {
     JurisdictionProhibited: "jurisdiction_prohibited",
     OwnAgeVerificationRequired: "own_age_verification_required",
     ChildLiteAccessAvailable: "child_lite_access_available",
+    /** The player can turn this feature on themselves and has not. */
+    PlayerOptInRequired: "player_opt_in_required",
     AgeGateNoPendingChallenge: "age_gate_no_pending_challenge",
     AgeGateNoActiveSession: "age_gate_no_active_session",
     AgeGateVendorRejected: "age_gate_vendor_rejected",
@@ -214,6 +216,55 @@ export const ERROR_CODE = {
     InsufficientGameItems: "insufficient_game_items",
     IdempotencyConflict: "idempotency_conflict",
     ItemNotConsumable: "item_not_consumable",
+    QuestSetChanged: "quest_set_changed",
+    BuildManifestInvalid: "build_manifest_invalid",
+    BuildUploadConflict: "build_upload_conflict",
+    BuildChunkReservationConflict: "build_chunk_reservation_conflict",
+    BuildStorageRecoveryInProgress: "build_storage_recovery_in_progress",
+    /** The new chunks would take the game past its lifetime build storage limit. */
+    BuildStorageQuotaExceeded: "build_storage_quota_exceeded",
+    /** The account is disabled until it is re-enabled. */
+    AccountDisabled: "account_disabled",
+    /** The feature is switched off on this Haiven deployment. */
+    FeatureDisabled: "feature_disabled",
+    /** The account still owns communities. Delete or transfer each one before disabling it. */
+    AccountOwnsCommunities: "account_owns_communities",
+    /** A studio owns the community, so it cannot be transferred. */
+    CommunityOwnedByStudio: "community_owned_by_studio",
+    /** The community cannot be transferred to its current owner. */
+    CommunityTransferSelfForbidden: "community_transfer_self_forbidden",
+    /** The studio cannot be transferred to its current owner. */
+    StudioTransferSelfForbidden: "studio_transfer_self_forbidden",
+    /** The studio is frozen while its owner's account winds down. */
+    StudioFrozen: "studio_frozen",
+    /** A legal hold keeps the account, so it cannot be deleted. */
+    LegalHoldActive: "legal_hold_active",
+    /** The legal hold has already been released. */
+    LegalHoldReleased: "legal_hold_released",
+    /** The account is banned until the ban ends or is lifted. */
+    AccountBanned: "account_banned",
+    /** The ban to lift is not the one in force on the account. */
+    AccountNotBanned: "account_not_banned",
+    /** The account's deletion has started, so it can no longer be banned, unbanned or disabled. */
+    AccountDeletionStarted: "account_deletion_started",
+    /** This ban has already been appealed. */
+    BanAlreadyAppealed: "ban_already_appealed",
+    /** The ban can no longer be appealed, or its appeal answered. */
+    BanAppealClosed: "ban_appeal_closed",
+    /** The ban has no appeal waiting for an answer. */
+    BanAppealNotPending: "ban_appeal_not_pending",
+    /** The ban is no longer the latest on the account. Read the ban again before appealing. */
+    BanChanged: "ban_changed",
+    /** The account's last data export is still being built. */
+    DataExportPending: "data_export_pending",
+    /** The account requested a data export less than a day ago. */
+    DataExportTooSoon: "data_export_too_soon",
+    /** The data export is still being built, failed or has expired. */
+    DataExportNotReady: "data_export_not_ready",
+    /** Data exports are not available on this Haiven deployment. */
+    DataExportUnavailable: "data_export_unavailable",
+    /** The request waited too long for other work to finish. Nothing was changed, so retry shortly. */
+    TemporarilyUnavailable: "temporarily_unavailable",
 };
 const REGISTERED = new Set(Object.values(ERROR_CODE));
 /** Whether this binding was compiled knowing the value. Never a parse gate. */

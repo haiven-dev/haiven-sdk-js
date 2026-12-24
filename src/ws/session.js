@@ -15,7 +15,7 @@ import { DecodeError, decodeJson } from "../wire/json.js";
 const POLICY_VIOLATION = 1008;
 const SDK_IDENTITY = {
     name: "@haiven/sdk-ts",
-    version: "0.1.0-preview.2", // x-release-please-version
+    version: "0.1.0-preview.3", // x-release-please-version
 };
 /**
  * Classifies a close by its code and reason alone, so every binding reaches the

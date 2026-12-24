@@ -41,7 +41,7 @@ export function describeError(code, message, guidance) {
     return `haiven[${code}]: ${message} | next: ${guidance.nextStep} | ${guidance.docsUrl}`;
 }
 /**
- * A configuration the SDK refused at construction, before any network call.
+ * A configuration the SDK refused before sending a request.
  * Branch on `code`; `message` is for a human.
  */
 export class HaivenConfigError extends Error {
@@ -54,6 +54,21 @@ export class HaivenConfigError extends Error {
         this.guidance = guidanceFor("sdk", code, options);
     }
 }
+/**
+ * The public environment id, or its alias.
+ * `environmentId` and `integrationId` are the same value. Either may be set.
+ * When both are set they must be the same string. `integrationId` is not removed.
+ */
+export function environmentIdAlias(environmentId, integrationId) {
+    if (environmentId !== undefined && integrationId !== undefined && environmentId !== integrationId) {
+        return { id: undefined, conflict: true };
+    }
+    if (environmentId !== undefined)
+        return { id: environmentId, conflict: false };
+    if (integrationId !== undefined)
+        return { id: integrationId, conflict: false };
+    return { id: undefined, conflict: false };
+}
 /** The canonical keys a `haiven.json` config file carries, as Studio writes them. */
 const CONFIG_KEYS = {
     environment: "environment",
@@ -63,28 +78,59 @@ const CONFIG_KEYS = {
     api_base_url: "apiBaseUrl",
 };
 /**
+ * `environment_id` is the `/v0` name of the same config value as `integration_id`.
+ * A file may set either. Both, when set, must be the same string. `integration_id`
+ * is not removed.
+ */
+const ENVIRONMENT_ID_KEY = "environment_id";
+/**
  * Reads a `haiven.json` config file (the canonical snake_case keys Studio's
  * config download carries) into a {@link HaivenConfig}. It checks only the
  * file's shape; pass the result to `HaivenClient` or {@link resolveConfig}
  * to validate it. Keys it does not know are ignored, so a newer file still
- * loads. Throws `SyntaxError` on malformed JSON and `TypeError` on a key
- * that is not a string.
+ * loads. `environment_id` is the same value as `integration_id`; either key
+ * supplies it, and both must match when set. Throws `SyntaxError` on malformed
+ * JSON and `TypeError` on a key that is not a string or on two id keys that differ.
  */
 export function parseHaivenConfig(text) {
     const value = JSON.parse(text);
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
         throw new TypeError("haiven.json must hold a JSON object.");
     }
+    const source = value;
     const config = {};
     for (const [key, field] of Object.entries(CONFIG_KEYS)) {
-        const entry = value[key];
-        if (entry === undefined || entry === null)
+        const entry = readConfigString(source, key);
+        if (entry === undefined)
             continue;
-        if (typeof entry !== "string")
-            throw new TypeError(`haiven.json: ${key} must be a string.`);
         config[field] = entry;
     }
-    return { ...config, integrationId: config.integrationId ?? "" };
+    const environmentId = readConfigString(source, ENVIRONMENT_ID_KEY);
+    const sawIntegrationId = readConfigString(source, "integration_id") !== undefined;
+    if (sawIntegrationId && environmentId !== undefined && config.integrationId !== environmentId) {
+        throw new TypeError("haiven.json: environment_id and integration_id must match.");
+    }
+    const parsed = { ...config, integrationId: sawIntegrationId ? (config.integrationId ?? "") : (environmentId ?? "") };
+    // Keep the alias live on a parsed config. Only the legacy key is enumerable,
+    // so spreading the config and overriding integrationId still works.
+    Object.defineProperty(parsed, "environmentId", {
+        get: () => parsed.integrationId,
+        set: (id) => {
+            parsed.integrationId = id ?? "";
+        },
+        configurable: true,
+    });
+    return parsed;
+}
+function readConfigString(source, key) {
+    if (!Object.prototype.hasOwnProperty.call(source, key))
+        return undefined;
+    const entry = source[key];
+    if (entry === undefined || entry === null)
+        return undefined;
+    if (typeof entry !== "string")
+        throw new TypeError(`haiven.json: ${key} must be a string.`);
+    return entry;
 }
 const API_VERSION = "/v0";
 function parseUrl(value) {
@@ -129,8 +175,12 @@ export function resolveConfig(config) {
     if (!selected.available) {
         throw new HaivenConfigError("environment_not_available", "This Haiven site is not available to games yet. Use the config from Studio at https://haiven.gg.");
     }
-    if (typeof config.integrationId !== "string" || !config.integrationId.trim()) {
-        throw new HaivenConfigError("config_missing_integration_id", "integrationId is required.", { environment });
+    const id = environmentIdAlias(config.environmentId, config.integrationId);
+    if (id.conflict) {
+        throw new HaivenConfigError("config_missing_integration_id", "environmentId and integrationId must match.", { environment });
+    }
+    if (typeof id.id !== "string" || !id.id.trim()) {
+        throw new HaivenConfigError("config_missing_integration_id", "environmentId or integrationId is required.", { environment });
     }
     // The handoff validates the rest of the redirect's shape when it is created.
     const redirect = config.redirectUri === undefined ? null : parseUrl(config.redirectUri);
@@ -142,11 +192,18 @@ export function resolveConfig(config) {
     const urls = config.apiBaseUrl === undefined
         ? { rest: selected.rest, realtime: selected.realtime, signIn: selected.signIn, exchange: selected.exchange }
         : overrideUrls(config.apiBaseUrl, environment);
-    return {
+    const resolved = {
         environment,
-        integrationId: config.integrationId,
+        integrationId: id.id,
         ...(config.redirectUri === undefined ? {} : { redirectUri: config.redirectUri }),
         ...(config.appId === undefined ? {} : { appId: config.appId }),
         ...urls,
     };
+    // Keep the original enumerable fields for callers that spread a resolved
+    // config and override integrationId. The alias still reads the current id.
+    Object.defineProperty(resolved, "environmentId", {
+        get: () => resolved.integrationId,
+        configurable: true,
+    });
+    return resolved;
 }

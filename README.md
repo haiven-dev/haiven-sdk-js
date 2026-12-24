@@ -8,16 +8,16 @@ Sources under `src/` and `test/` are JavaScript. Each module has a sibling
 ## Install
 
 Use Node.js 22.18 or later. From your project directory, install the published
-SDK `0.1.0-preview.2` source archive, at its release tag, with npm.
+SDK `0.1.0-preview.3` source archive, at its release tag, with npm.
 
 ```sh
-npm install https://codeload.github.com/haiven-dev/haiven-sdk-js/tar.gz/refs/tags/v0.1.0-preview.2
+npm install https://codeload.github.com/haiven-dev/haiven-sdk-js/tar.gz/refs/tags/v0.1.0-preview.3
 ```
 
 For a local source checkout, clone the same release tag and install it from disk.
 
 ```sh
-git clone --depth 1 --branch v0.1.0-preview.2 https://github.com/haiven-dev/haiven-sdk-js.git
+git clone --depth 1 --branch v0.1.0-preview.3 https://github.com/haiven-dev/haiven-sdk-js.git
 npm install ./haiven-sdk-js
 ```
 
@@ -32,6 +32,14 @@ Each GitHub release of `haiven-sdk-js` carries the npm package as
 ```sh
 npm install https://github.com/haiven-dev/haiven-sdk-js/releases/download/v<version>/haiven-sdk-js-<version>-source.tgz
 ```
+
+<!-- generated:handcoding -->
+
+## Hand-code Haiven features
+
+**JavaScript / TypeScript:** [Set up and sign in](https://docs.haiven.gg/install/javascript) · [Chat](https://docs.haiven.gg/engines/javascript/chat) · [Message of the Day](https://docs.haiven.gg/engines/javascript/motd) · [Entitlements](https://docs.haiven.gg/engines/javascript/entitlements) · [Realtime and sessions](https://docs.haiven.gg/engines/javascript/realtime) · [Analytics and telemetry](https://docs.haiven.gg/engines/javascript/analytics) · [Account linking and credentials](https://docs.haiven.gg/engines/javascript/identity) · [Rewards](https://docs.haiven.gg/engines/javascript/rewards) · [Player access](https://docs.haiven.gg/engines/javascript/player-access) · [Browser quickstart](https://docs.haiven.gg/engines/javascript/browser) · [Node and desktop quickstart](https://docs.haiven.gg/engines/javascript/node) · [React Native quickstart](https://docs.haiven.gg/engines/javascript/react-native)
+
+<!-- /generated:handcoding -->
 
 ## Quickstart
 
@@ -60,7 +68,7 @@ const vocabulary = [...Object.values(ERROR_CODE), ...Object.values(WS_ERROR_CODE
 /** @type {import("@haiven/sdk-ts").HaivenClientOptions} */
 const clientOptions = {
 	baseUrl: "https://haiven.gg/v0",
-	socketUrl: "wss://haiven.gg/v0/ws",
+	socketUrl: "wss://haiven.gg/v0/ws?integration_id=your-public-integration-id",
 	fetch: (url, init) => fetch(url, init),
 	connect,
 	tokens,
@@ -104,6 +112,13 @@ if (await signIn()) {
 }
 ```
 
+- `socketUrl` is opened exactly as written. This page is not on `haiven.gg`,
+  so the URL includes `integration_id`. Without it Haiven does not look up
+  the page's web origin and refuses the socket. A page served from the API
+  host can omit the query. To use a deployment preset instead, remove both
+  `baseUrl` and `socketUrl` and pass `environment` with `integrationId`.
+  The client then adds the query. If the preset's REST root is not the one
+  you want, set `apiBaseUrl`, not `baseUrl`.
 - `browserHandoffHost` keeps the one-use verifier in `sessionStorage` and
   navigates the same tab, so the page must load again at `redirectUrl` to
   finish sign-in. The callback code works once, so the snippet replaces the

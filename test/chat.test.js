@@ -262,6 +262,32 @@ describe("session chat", () => {
         assert.equal(listened.length, 1);
         sessionChat.dispose();
     });
+    it("filters a global chat named by key to its own channel", () => {
+        const chat = new HaivenChat({ clientMessageId: () => "cm-g" });
+        const { socket } = connect(chat, "gc-");
+        const declared = { chatChannelId: "global-team", kind: "global", key: "team", memberUserIds: ["u-1", "u-2"] };
+        const globalChat = new SessionChatChannelFilter(chat, declared);
+        assert.equal(globalChat.channelId, "global-team");
+        assert.equal(declared.key, "team");
+        assert.deepEqual(activeChannels(socket), ["global-team"]);
+        globalChat.dispose();
+    });
+    it("filters a member chat declared in the session to its own channel", () => {
+        const chat = new HaivenChat({ clientMessageId: () => "cm-m" });
+        const { socket } = connect(chat, "mc-");
+        const declared = { chatChannelId: "member-chat", memberUserIds: ["u-1", "u-2"] };
+        const sessionChat = new SessionChatChannelFilter(chat, "session-chat");
+        const messages = [];
+        const memberChat = new SessionChatChannelFilter(chat, declared, { onMessage: (m) => messages.push(m) });
+        assert.equal(memberChat.channelId, "member-chat");
+        assert.deepEqual(activeChannels(socket), ["session-chat", "member-chat"], "the member chat is marked open last");
+        socket.receive({ type: "chat.message", payload: { id: "m-1", channelId: "session-chat", content: "everyone" } });
+        socket.receive({ type: "chat.message", payload: { id: "m-2", channelId: "member-chat", content: "team" } });
+        assert.deepEqual(messages.map((m) => m.content), ["team"]);
+        assert.equal(memberChat.send("to the team").channelId, "member-chat");
+        memberChat.dispose();
+        sessionChat.dispose();
+    });
     it("refuses an admission without a channel id", () => {
         const chat = new HaivenChat();
         assert.throws(() => new SessionChatChannelFilter(chat, {}), /chatChannelId is required/);

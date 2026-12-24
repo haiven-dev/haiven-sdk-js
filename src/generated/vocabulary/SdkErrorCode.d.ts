@@ -5,7 +5,7 @@
 //
 // The set is open: an unrecognised value is one this binding predates, not an
 // invalid one. Never reject on it.
-export type SdkErrorCode = "config_missing_integration_id" | "config_invalid_base_url" | "config_environment_unknown" | "environment_not_available" | "redirect_uri_localhost" | "redirect_port_in_use" | "login_cancelled" | "login_timeout" | "callback_not_delivered" | "state_mismatch" | "invalid_credential" | "realtime_opened_before_connect" | "main_thread_required" | "transport_unreachable" | (string & {});
+export type SdkErrorCode = "config_missing_integration_id" | "config_invalid_base_url" | "config_environment_unknown" | "environment_not_available" | "redirect_uri_localhost" | "redirect_port_in_use" | "login_cancelled" | "login_timeout" | "callback_not_delivered" | "state_mismatch" | "invalid_credential" | "realtime_opened_before_connect" | "main_thread_required" | "transport_unreachable" | "config_invalid_environment_id" | (string & {});
 export declare const SDK_ERROR_CODE: {
     readonly ConfigMissingIntegrationId: "config_missing_integration_id";
     readonly ConfigInvalidBaseUrl: "config_invalid_base_url";
@@ -21,6 +21,8 @@ export declare const SDK_ERROR_CODE: {
     readonly RealtimeOpenedBeforeConnect: "realtime_opened_before_connect";
     readonly MainThreadRequired: "main_thread_required";
     readonly TransportUnreachable: "transport_unreachable";
+    /** The SDK cannot identify the game because its environment ID is missing or invalid. */
+    readonly ConfigInvalidEnvironmentId: "config_invalid_environment_id";
 };
 /** Whether this binding was compiled knowing the value. Never a parse gate. */
 export declare function isRecognisedSdkErrorCode(value: string): boolean;
